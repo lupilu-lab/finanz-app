@@ -278,3 +278,60 @@ dialog h1 { margin-top: 0; }
 #toast[hidden] { display: none; }
 #toast .msg { flex: 1; }
 #toast button { background: transparent; color: var(--accent); font-weight: 700; padding: 4px 6px; }
+
+/* ============================================================
+   Auswertung
+   ============================================================ */
+.small { font-size: 0.85rem; }
+
+.month-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.month-nav h1 { flex: 1; text-align: center; margin: 0; }
+.month-nav button { width: 44px; height: 44px; font-size: 1.5rem; padding: 0; }
+.month-nav button:disabled { opacity: 0.3; }
+
+/* Schmaler Balken: Aufteilung des Monats, 2px Lücken zwischen den Segmenten */
+.seg {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  margin: 14px 0;
+}
+.seg span { min-width: 3px; cursor: pointer; }
+.seg span:first-child { border-radius: 4px 0 0 4px; }
+.seg span:last-child  { border-radius: 0 4px 4px 0; }
+.seg span:only-child  { border-radius: 4px; }
+
+:root { --bar: #5d6d65; --bar-sub: #9aa8a1; }
+@media (prefers-color-scheme: dark) {
+  :root { --bar: #a9bab1; --bar-sub: #66756d; }
+}
+
+.rep-group { border-bottom: 1px solid var(--line); }
+.report > .rep-group:last-child { border-bottom: none; }
+.rep-row {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border-radius: 0;
+  padding: 12px 0 10px;
+  text-align: left;
+}
+.rep-line { display: flex; align-items: center; gap: 8px; }
+.rep-line .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.rep-line .name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep-line .amt { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rep-line .pct { width: 3.2em; text-align: right; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.rep-line .chev { color: var(--muted); transition: transform 0.15s; width: 0.8em; text-align: center; }
+.rep-group.open .chev { transform: rotate(90deg); }
+
+/* Balken: linkes Ende gerade an der Grundlinie, rechtes Ende abgerundet */
+.bar { display: block; height: 8px; margin: 8px 0 0 18px; }
+.bar > span { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+
+.rep-subs { padding: 0 0 10px 18px; }
+.rep-sub { padding: 6px 0; }
+.rep-sub .name { font-weight: 400; }
+.rep-sub .amt { font-weight: 400; }
+.rep-sub .bar { height: 6px; margin: 5px 0 0 0; }
+.rep-sub .bar > span { background: var(--bar-sub); border-radius: 0 3px 3px 0; }
+.rep-sub .rep-line { padding-right: calc(0.8em + 8px); }

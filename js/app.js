@@ -2,11 +2,13 @@
 
 import * as entryView from './views/entry.js';
 import * as listView from './views/list.js';
+import * as reportView from './views/report.js';
 import * as settingsView from './views/settings.js';
 
 const views = {
   entry: { el: document.getElementById('view-entry'), module: entryView },
   list: { el: document.getElementById('view-list'), module: listView },
+  report: { el: document.getElementById('view-report'), module: reportView },
   settings: { el: document.getElementById('view-settings'), module: settingsView },
 };
 
