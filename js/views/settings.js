@@ -1,7 +1,7 @@
-// Ansicht "Einstellungen": Kategorien verwalten.
+// Ansicht "Einstellungen": Kategorien verwalten, Backup exportieren und importieren.
 
 import * as store from '../store.js';
-import { esc } from '../format.js';
+import { esc, todayISO } from '../format.js';
 import { showToast } from '../ui.js';
 
 let root;
@@ -11,6 +11,7 @@ export function render(el) {
   const all = store.getCategories({ includeArchived: true });
   const active = all.filter((c) => !c.archived);
   const archived = all.filter((c) => c.archived);
+  const lastBackup = store.getLastBackupAt();
 
   el.innerHTML = `
     <h1>Einstellungen</h1>
@@ -26,7 +27,24 @@ export function render(el) {
       <p class="muted" style="font-size:.85rem;margin-top:0">Erscheinen nicht mehr bei der Eingabe, alte Buchungen behalten sie.</p>
       <div class="card">${archived.map((c) => categoryRow(c, true, true)).join('')}</div>
     ` : ''}
+
+    <h2>Backup</h2>
+    <p class="muted" style="font-size:.85rem;margin-top:0">
+      Deine Daten liegen nur auf diesem Gerät. Exportiere regelmäßig ein Backup,
+      z. B. in die Dateien-App oder iCloud Drive.<br>
+      Letztes Backup: <strong>${lastBackup ? esc(new Date(lastBackup).toLocaleDateString('de-DE')) : 'noch nie'}</strong>
+      · ${store.countTransactions()} Buchungen
+    </p>
+    <div class="stack">
+      <button class="btn-primary" id="export">Backup exportieren</button>
+      <button id="import">Backup importieren …</button>
+      <input type="file" id="import-file" hidden>
+    </div>
   `;
+
+  el.querySelector('#export').addEventListener('click', exportBackup);
+  el.querySelector('#import').addEventListener('click', () => el.querySelector('#import-file').click());
+  el.querySelector('#import-file').addEventListener('change', (e) => importBackup(e.target.files[0]));
 
   el.querySelector('#add-cat').addEventListener('click', () => openCategoryEditor(null));
   el.querySelectorAll('[data-edit]').forEach((b) =>
@@ -56,6 +74,52 @@ function categoryRow(c, isFirst, isLast) {
            <button data-move="1" data-id="${c.id}" ${isLast ? 'disabled style="visibility:hidden"' : ''} aria-label="Nach unten">↓</button>
            <button data-edit="${c.id}" aria-label="Bearbeiten">✎</button>`}
     </div>`;
+}
+
+// ---------- Backup ----------
+
+async function exportBackup() {
+  const json = store.exportData();
+  const filename = `finanzen-backup-${todayISO()}.json`;
+  const file = new File([json], filename, { type: 'application/json' });
+
+  // Auf dem iPhone: Teilen-Menü öffnen ("In Dateien sichern", AirDrop, Mail …)
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Finanzen-Backup' });
+      render(root);
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') { render(root); return; } // abgebrochen, ist okay
+    }
+  }
+  // Sonst (z. B. am Computer): normaler Download
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  render(root);
+}
+
+async function importBackup(file) {
+  if (!file) return;
+  try {
+    const data = store.parseBackup(await file.text());
+    const ok = confirm(
+      `Backup mit ${data.transactions.length} Buchungen und ${data.categories.length} Kategorien gefunden.\n\n` +
+      'Achtung: Alle aktuellen Daten auf diesem Gerät werden dadurch ersetzt. Fortfahren?');
+    if (!ok) return;
+    store.importData(data);
+    render(root);
+    showToast('Backup importiert');
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    const input = root.querySelector('#import-file');
+    if (input) input.value = '';
+  }
 }
 
 // ---------- Kategorie-Dialog ----------

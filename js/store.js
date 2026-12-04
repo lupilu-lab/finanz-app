@@ -290,3 +290,10 @@ export function getLastBackupAt() {
 export function countTransactions() {
   return state.transactions.length;
 }
+
+/** true, wenn es Buchungen gibt und das letzte Backup länger als 30 Tage her ist (oder nie gemacht wurde). */
+export function isBackupOverdue() {
+  if (!state.transactions.length) return false;
+  const since = state.settings.lastBackupAt ?? state.settings.createdAt;
+  return Date.now() - new Date(since).getTime() > 30 * 24 * 60 * 60 * 1000;
+}

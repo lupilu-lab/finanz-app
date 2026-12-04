@@ -30,6 +30,11 @@ export function render(el) {
 
   el.innerHTML = `
     <h1>Buchungen</h1>
+    ${store.isBackupOverdue() ? `
+      <div class="banner">
+        Dein letztes Backup ist über 30 Tage her.
+        <button class="btn-ghost" id="go-backup">Jetzt sichern →</button>
+      </div>` : ''}
     <div class="month-total">
       <div class="muted">Ausgaben ${esc(formatMonth(monthKey))}</div>
       <div class="value">${formatEuro(monthTotal)}</div>
@@ -45,6 +50,8 @@ export function render(el) {
 
   el.querySelectorAll('[data-tx]').forEach((btn) =>
     btn.addEventListener('click', () => openEditor(btn.dataset.tx)));
+  el.querySelector('#go-backup')?.addEventListener('click', () =>
+    document.querySelector('.tabbar [data-view="settings"]').click());
 }
 
 function rowHTML(t) {
