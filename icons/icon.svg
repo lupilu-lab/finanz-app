@@ -1,7 +1,79 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#1f7a5c"/>
-  <rect x="136" y="300" width="56" height="92" rx="12" fill="#ffffff" opacity="0.55"/>
-  <rect x="228" y="240" width="56" height="152" rx="12" fill="#ffffff" opacity="0.75"/>
-  <rect x="320" y="170" width="56" height="222" rx="12" fill="#ffffff"/>
-  <text x="164" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="150" font-weight="700" fill="#ffffff" text-anchor="middle">€</text>
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#ffe58a"/>
+      <stop offset="0.5" stop-color="#f2c230"/>
+      <stop offset="1" stop-color="#c98d12"/>
+    </linearGradient>
+    <linearGradient id="goldDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9a21c"/>
+      <stop offset="1" stop-color="#a86f08"/>
+    </linearGradient>
+    <radialGradient id="bg" cx="0.5" cy="0.4" r="0.75">
+      <stop offset="0" stop-color="#2a8f6c"/>
+      <stop offset="1" stop-color="#145441"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- Boden-Schatten -->
+  <ellipse cx="300" cy="406" rx="130" ry="14" fill="#0d3a2c" opacity="0.45"/>
+
+  <!-- Hintere Beine (dunkler) -->
+  <rect x="244" y="300" width="30" height="100" rx="12" fill="url(#goldDark)"/>
+  <rect x="362" y="296" width="30" height="104" rx="12" fill="url(#goldDark)"/>
+  <rect x="244" y="388" width="30" height="14" rx="5" fill="#6b4805"/>
+  <rect x="362" y="388" width="30" height="14" rx="5" fill="#6b4805"/>
+
+  <!-- Schweif -->
+  <path d="M404 262 C 428 272, 434 304, 428 338" stroke="url(#goldDark)" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <ellipse cx="428" cy="346" rx="12" ry="22" fill="#8a5c07"/>
+
+  <!-- Hals (kräftig) -->
+  <path d="M196 300 C 190 256, 172 214, 150 180 L 222 146 C 238 190, 256 222, 276 250 Z" fill="url(#gold)"/>
+  <!-- Mähne: kurze, aufrechte Borsten -->
+  <path d="M200 136 C 222 170, 244 208, 272 240" stroke="#8a5c07" stroke-width="16" fill="none" stroke-linecap="round" stroke-dasharray="1 11"/>
+
+  <!-- Körper -->
+  <path d="M196 262 C 196 222, 256 212, 312 214 C 376 216, 414 240, 414 284 C 414 330, 372 354, 312 354 C 248 354, 196 336, 196 300 Z" fill="url(#gold)"/>
+
+  <!-- Ohren -->
+  <path d="M146 146 C 124 108, 116 66, 128 50 C 146 56, 162 100, 170 140 Z" fill="url(#goldDark)"/>
+  <path d="M172 140 C 166 98, 170 56, 190 44 C 204 58, 204 104, 196 142 Z" fill="url(#gold)"/>
+  <path d="M180 130 C 176 100, 179 72, 190 60 C 196 76, 196 104, 191 130 Z" fill="#f2a093" opacity="0.5"/>
+
+  <!-- Kopf (groß) -->
+  <path d="M120 140 C 152 120, 204 124, 224 150 C 238 172, 226 198, 200 208 C 170 220, 132 238, 104 242 C 78 246, 60 228, 64 206 C 68 186, 94 158, 120 140 Z" fill="url(#gold)"/>
+  <!-- Helles Maul -->
+  <ellipse cx="86" cy="220" rx="28" ry="23" fill="#ffeaa8"/>
+  <circle cx="76" cy="214" r="4" fill="#6b4a06"/>
+  <path d="M70 234 C 82 240, 96 240, 106 234" stroke="#a86f08" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- Auge -->
+  <circle cx="160" cy="164" r="8" fill="#3b2a05"/>
+  <circle cx="162.5" cy="161.5" r="2.6" fill="#ffffff"/>
+
+  <!-- Vordere Beine -->
+  <rect x="206" y="300" width="32" height="104" rx="13" fill="url(#gold)"/>
+  <rect x="326" y="300" width="32" height="104" rx="13" fill="url(#gold)"/>
+  <rect x="206" y="392" width="32" height="14" rx="5" fill="#7a5206"/>
+  <rect x="326" y="392" width="32" height="14" rx="5" fill="#7a5206"/>
+
+  <!-- Glanz -->
+  <path d="M262 236 C 300 226, 350 228, 384 246" stroke="#fff5c8" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- Münzen -->
+  <g stroke="#a86f08" stroke-width="4">
+    <circle cx="430" cy="404" r="22" fill="url(#gold)"/>
+    <circle cx="130" cy="404" r="18" fill="url(#gold)"/>
+    <circle cx="452" cy="150" r="16" fill="url(#gold)"/>
+  </g>
+  <g fill="none" stroke="#a86f08" stroke-width="3">
+    <circle cx="430" cy="404" r="13"/>
+    <circle cx="130" cy="404" r="10"/>
+    <circle cx="452" cy="150" r="9"/>
+  </g>
+  <!-- Funkeln -->
+  <path d="M400 110 l5 14 l14 5 l-14 5 l-5 14 l-5 -14 l-14 -5 l14 -5 Z" fill="#fff3b0"/>
+  <path d="M60 300 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3 Z" fill="#fff3b0"/>
 </svg>
