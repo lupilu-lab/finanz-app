@@ -1,0 +1,292 @@
+// Der Datenspeicher der App.
+// Alle Daten liegen als ein JSON-Objekt im localStorage des Browsers, also nur auf diesem Gerät.
+// Nur dieses Modul liest und schreibt Daten. Die Ansichten rufen die Funktionen hier auf.
+
+import { toISODate } from './format.js';
+
+const STORAGE_KEY = 'finanzen';
+const CURRENT_VERSION = 1;
+
+export const COLORS = [
+  '#2e9e6b', '#3b7dd8', '#e0803a', '#c9445b', '#8e5cc9',
+  '#d4a62a', '#2ba3b5', '#7a8c3d', '#d0629e', '#7d7d7d',
+];
+
+const DEFAULT_CATEGORIES = [
+  ['Lebensmittel', ['Supermarkt', 'Bäckerei', 'Drogerie']],
+  ['Wohnen', ['Miete', 'Nebenkosten', 'Strom', 'Internet']],
+  ['Mobilität', ['ÖPNV', 'Tanken', 'Auto']],
+  ['Essen gehen', ['Restaurant', 'Café', 'Lieferdienst']],
+  ['Freizeit', ['Hobbys', 'Kultur', 'Sport']],
+  ['Shopping', ['Kleidung', 'Haushalt', 'Elektronik']],
+  ['Gesundheit', ['Apotheke', 'Arzt']],
+  ['Verträge', ['Versicherungen', 'Abos', 'Handy']],
+  ['Geschenke', []],
+  ['Sonstiges', []],
+];
+
+/** Erzeugt eine eindeutige ID. */
+export function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function createDefaultState() {
+  return {
+    version: CURRENT_VERSION,
+    categories: DEFAULT_CATEGORIES.map(([name, subs], i) => ({
+      id: uid(),
+      name,
+      kind: 'expense',
+      color: COLORS[i % COLORS.length],
+      order: i,
+      archived: false,
+      subcategories: subs.map((s) => ({ id: uid(), name: s, archived: false })),
+    })),
+    transactions: [],
+    budgets: {},
+    recurring: [],
+    savings: { startCents: 0, startDate: null },
+    settings: { lastBackupAt: null, createdAt: new Date().toISOString() },
+  };
+}
+
+// ---------- Laden & Speichern ----------
+
+let state = load();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return migrate(JSON.parse(raw));
+  } catch (err) {
+    console.error('Daten konnten nicht geladen werden', err);
+    alert('Achtung: Die gespeicherten Daten konnten nicht gelesen werden. Bitte ein Backup importieren.');
+  }
+  const fresh = createDefaultState();
+  persist(fresh);
+  return fresh;
+}
+
+/** Bringt ältere Datenstände auf die aktuelle Version (wird ab Stufe 2+ wichtig). */
+function migrate(data) {
+  // Fehlende Felder mit Standardwerten auffüllen, damit ältere Backups funktionieren.
+  const base = createDefaultState();
+  return {
+    ...base,
+    ...data,
+    savings: { ...base.savings, ...data.savings },
+    settings: { ...base.settings, ...data.settings },
+    version: CURRENT_VERSION,
+  };
+}
+
+function persist(data) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (err) {
+    console.error(err);
+    alert('Speichern fehlgeschlagen! Ist der Speicher voll? Bitte sofort ein Backup exportieren.');
+  }
+}
+
+function save() {
+  persist(state);
+}
+
+// ---------- Kategorien ----------
+
+/** Kategorien, sortiert nach der eingestellten Reihenfolge. */
+export function getCategories({ kind = 'expense', includeArchived = false } = {}) {
+  return state.categories
+    .filter((c) => c.kind === kind && (includeArchived || !c.archived))
+    .sort((a, b) => a.order - b.order);
+}
+
+export function getCategory(id) {
+  return state.categories.find((c) => c.id === id) ?? null;
+}
+
+export function getSubcategory(categoryId, subId) {
+  return getCategory(categoryId)?.subcategories.find((s) => s.id === subId) ?? null;
+}
+
+export function addCategory({ name, color, kind = 'expense', subcategories = [] }) {
+  const maxOrder = Math.max(-1, ...state.categories.map((c) => c.order));
+  const cat = {
+    id: uid(),
+    name: name.trim(),
+    kind,
+    color,
+    order: maxOrder + 1,
+    archived: false,
+    subcategories: subcategories.map((s) => ({ id: uid(), name: s.trim(), archived: false })),
+  };
+  state.categories.push(cat);
+  save();
+  return cat;
+}
+
+/** Speichert Name, Farbe und Unterkategorien einer Kategorie. */
+export function updateCategory(id, { name, color, subcategories }) {
+  const cat = getCategory(id);
+  if (!cat) return;
+  if (name !== undefined) cat.name = name.trim();
+  if (color !== undefined) cat.color = color;
+  if (subcategories !== undefined) {
+    // subcategories: [{ id (oder null für neue), name, archived }]
+    cat.subcategories = subcategories.map((s) => ({
+      id: s.id ?? uid(),
+      name: s.name.trim(),
+      archived: !!s.archived,
+    }));
+  }
+  save();
+}
+
+export function setCategoryArchived(id, archived) {
+  const cat = getCategory(id);
+  if (!cat) return;
+  cat.archived = archived;
+  save();
+}
+
+/** Löscht eine Kategorie nur, wenn keine Buchung sie benutzt. Sonst: false. */
+export function deleteCategory(id) {
+  if (isCategoryUsed(id)) return false;
+  state.categories = state.categories.filter((c) => c.id !== id);
+  save();
+  return true;
+}
+
+export function isCategoryUsed(id) {
+  return state.transactions.some((t) => t.categoryId === id);
+}
+
+export function isSubcategoryUsed(subId) {
+  return state.transactions.some((t) => t.subcategoryId === subId);
+}
+
+/** Verschiebt eine Kategorie in der Reihenfolge um eine Position nach oben (-1) oder unten (+1). */
+export function moveCategory(id, direction) {
+  const list = getCategories({ kind: getCategory(id).kind, includeArchived: true });
+  const i = list.findIndex((c) => c.id === id);
+  const j = i + direction;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  list.forEach((c, idx) => { c.order = idx; });
+  save();
+}
+
+/**
+ * Wie oft wurde eine Kategorie bzw. Unterkategorie in den letzten 90 Tagen benutzt?
+ * Damit werden die Kacheln in der Schnelleingabe nach Häufigkeit sortiert.
+ */
+export function getUsageCounts() {
+  const since = new Date();
+  since.setDate(since.getDate() - 90);
+  const sinceISO = toISODate(since);
+  const counts = {};
+  for (const t of state.transactions) {
+    if (t.date < sinceISO) continue;
+    if (t.categoryId) counts[t.categoryId] = (counts[t.categoryId] ?? 0) + 1;
+    if (t.subcategoryId) counts[t.subcategoryId] = (counts[t.subcategoryId] ?? 0) + 1;
+  }
+  return counts;
+}
+
+// ---------- Buchungen ----------
+
+/** Alle Buchungen, neueste zuerst. */
+export function getTransactions() {
+  return [...state.transactions].sort((a, b) =>
+    b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+}
+
+export function getTransaction(id) {
+  return state.transactions.find((t) => t.id === id) ?? null;
+}
+
+export function addTransaction({ type = 'expense', amountCents, date, categoryId = null, subcategoryId = null, note = '', direction = null }) {
+  const tx = {
+    id: uid(),
+    type,
+    amountCents,
+    date,
+    categoryId,
+    subcategoryId,
+    direction,
+    note: note.trim(),
+    recurringId: null,
+    createdAt: new Date().toISOString(),
+  };
+  state.transactions.push(tx);
+  save();
+  return tx;
+}
+
+export function updateTransaction(id, changes) {
+  const tx = getTransaction(id);
+  if (!tx) return;
+  Object.assign(tx, changes);
+  if (typeof tx.note === 'string') tx.note = tx.note.trim();
+  save();
+}
+
+export function deleteTransaction(id) {
+  state.transactions = state.transactions.filter((t) => t.id !== id);
+  save();
+}
+
+/** Stellt eine gelöschte Buchung wieder her (für "Rückgängig"). */
+export function restoreTransaction(tx) {
+  if (!getTransaction(tx.id)) state.transactions.push(tx);
+  save();
+}
+
+// ---------- Backup: Export & Import ----------
+
+/** Liefert alle Daten als JSON-Text und merkt sich das Backup-Datum. */
+export function exportData() {
+  state.settings.lastBackupAt = new Date().toISOString();
+  save();
+  return JSON.stringify(state, null, 2);
+}
+
+/**
+ * Prüft eine Backup-Datei. Gibt eine kurze Zusammenfassung zurück oder wirft einen Fehler
+ * mit einer verständlichen Meldung.
+ */
+export function parseBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('Die Datei ist keine gültige Backup-Datei (kein JSON).');
+  }
+  if (!data || !Array.isArray(data.categories) || !Array.isArray(data.transactions)) {
+    throw new Error('Die Datei sieht nicht wie ein Backup dieser App aus.');
+  }
+  if (typeof data.version !== 'number' || data.version > CURRENT_VERSION) {
+    throw new Error('Das Backup stammt aus einer neueren App-Version. Bitte zuerst die App aktualisieren.');
+  }
+  for (const t of data.transactions) {
+    if (!t.id || !Number.isInteger(t.amountCents) || !/^\d{4}-\d{2}-\d{2}$/.test(t.date)) {
+      throw new Error('Das Backup enthält fehlerhafte Buchungen.');
+    }
+  }
+  return data;
+}
+
+/** Ersetzt ALLE aktuellen Daten durch die Daten aus dem Backup. */
+export function importData(data) {
+  state = migrate(data);
+  save();
+}
+
+export function getLastBackupAt() {
+  return state.settings.lastBackupAt;
+}
+
+export function countTransactions() {
+  return state.transactions.length;
+}
