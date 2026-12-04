@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+Thumbs.db
+# Backups niemals ins Repository – sie enthalten deine Finanzdaten!
+finanzen-backup-*.json
