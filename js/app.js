@@ -2,13 +2,12 @@
 
 import * as entryView from './views/entry.js';
 import * as listView from './views/list.js';
-
-const placeholder = (title) => ({ render: (el) => { el.innerHTML = `<h1>${title}</h1>`; } });
+import * as settingsView from './views/settings.js';
 
 const views = {
   entry: { el: document.getElementById('view-entry'), module: entryView },
   list: { el: document.getElementById('view-list'), module: listView },
-  settings: { el: document.getElementById('view-settings'), module: placeholder('Einstellungen') },
+  settings: { el: document.getElementById('view-settings'), module: settingsView },
 };
 
 export function showView(name) {
