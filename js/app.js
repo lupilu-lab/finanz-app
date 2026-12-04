@@ -26,3 +26,11 @@ document.querySelectorAll('.tabbar button').forEach((btn) => {
 });
 
 showView('entry');
+
+// Service Worker anmelden: macht die App offline-fähig und installierbar
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service Worker:', err));
+}
+
+// Den Browser bitten, die Daten dauerhaft aufzubewahren (nicht automatisch löschen)
+navigator.storage?.persist?.().catch(() => {});

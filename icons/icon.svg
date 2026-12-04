@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#1f7a5c"/>
+  <rect x="136" y="300" width="56" height="92" rx="12" fill="#ffffff" opacity="0.55"/>
+  <rect x="228" y="240" width="56" height="152" rx="12" fill="#ffffff" opacity="0.75"/>
+  <rect x="320" y="170" width="56" height="222" rx="12" fill="#ffffff"/>
+  <text x="164" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="150" font-weight="700" fill="#ffffff" text-anchor="middle">€</text>
+</svg>
