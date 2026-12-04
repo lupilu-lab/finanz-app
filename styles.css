@@ -123,13 +123,12 @@ label.field > span { display: block; font-size: 0.85rem; color: var(--muted); ma
 }
 .tile {
   min-height: 62px;
-  padding: 8px;
-  font-size: 0.95rem;
+  padding: 8px 6px 8px 10px;
+  font-size: 0.9rem;
   font-weight: 600;
   line-height: 1.2;
   border-left: 6px solid var(--tile-color, var(--accent));
   text-align: left;
-  word-break: break-word;
   hyphens: auto;
 }
 .tile.selected { background: var(--tile-color, var(--accent)); color: #fff; }
