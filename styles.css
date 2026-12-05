@@ -276,7 +276,7 @@ dialog h1 { margin-top: 0; }
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
 }
 #toast[hidden] { display: none; }
-#toast .msg { flex: 1; }
+#toast .msg { flex: 1; white-space: pre-line; }
 #toast button { background: transparent; color: var(--accent); font-weight: 700; padding: 4px 6px; }
 
 /* ============================================================
@@ -335,3 +335,42 @@ dialog h1 { margin-top: 0; }
 .rep-sub .bar { height: 6px; margin: 5px 0 0 0; }
 .rep-sub .bar > span { background: var(--bar-sub); border-radius: 0 3px 3px 0; }
 .rep-sub .rep-line { padding-right: calc(0.8em + 8px); }
+
+/* ---------- Budget-Meter ---------- */
+:root {
+  --meter-track: #e3e7e4;
+  --meter-ok: #5d6d65;
+  --status-warning: #fbb315;
+  --status-critical: #dc3c3d;
+  --status-critical-text: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --meter-track: #343a37;
+    --meter-ok: #a9bab1;
+    --status-critical-text: #ff8a80;
+  }
+}
+.meter-row { display: block; padding: 12px 0 10px; border-bottom: 1px solid var(--line); }
+.report > .meter-row:last-child { border-bottom: none; }
+.meter-row .of { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.meter {
+  display: block;
+  height: 8px;
+  margin: 8px 0 0 18px;
+  background: var(--meter-track);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.meter > span { display: block; height: 100%; background: var(--meter-ok); border-radius: 0 4px 4px 0; }
+.meter.warn > span { background: var(--status-warning); }
+.meter.over > span { background: var(--status-critical); border-radius: 0; }
+.meter-note { display: block; margin: 6px 0 0 18px; font-size: 0.85rem; color: var(--muted); }
+.meter-note b { color: var(--text); font-weight: 600; }
+.meter-note.over b { color: var(--status-critical-text); }
+
+/* Knopf in der Meldung: eigene Farbe, weil die Meldung umgekehrte Farben hat */
+#toast button { color: #7fe0b5; }
+@media (prefers-color-scheme: dark) {
+  #toast button { color: #12623f; }
+}

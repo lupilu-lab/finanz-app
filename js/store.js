@@ -154,6 +154,7 @@ export function setCategoryArchived(id, archived) {
 export function deleteCategory(id) {
   if (isCategoryUsed(id)) return false;
   state.categories = state.categories.filter((c) => c.id !== id);
+  delete state.budgets[id];
   save();
   return true;
 }
@@ -296,4 +297,25 @@ export function isBackupOverdue() {
   if (!state.transactions.length) return false;
   const since = state.settings.lastBackupAt ?? state.settings.createdAt;
   return Date.now() - new Date(since).getTime() > 30 * 24 * 60 * 60 * 1000;
+}
+
+// ---------- Budgets (Stufe 3) ----------
+// Ein Monatsbudget pro Kategorie, in Cent. Gilt für jeden Monat neu, Reste verfallen.
+
+export function getBudget(categoryId) {
+  return state.budgets[categoryId] ?? null;
+}
+
+/** cents = null oder 0 entfernt das Budget. */
+export function setBudget(categoryId, cents) {
+  if (cents) state.budgets[categoryId] = cents;
+  else delete state.budgets[categoryId];
+  save();
+}
+
+/** Ausgaben einer Kategorie in einem Monat ("2026-12"), nur Typ 'expense'. */
+export function getSpent(categoryId, monthKey) {
+  return state.transactions
+    .filter((t) => t.type === 'expense' && t.categoryId === categoryId && t.date.startsWith(monthKey))
+    .reduce((sum, t) => sum + t.amountCents, 0);
 }

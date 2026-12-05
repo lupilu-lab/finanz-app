@@ -70,3 +70,18 @@ export function formatShare(part, whole) {
   if (pct > 0 && pct < 1) return '<1 %';
   return `${Math.round(pct)} %`;
 }
+
+/**
+ * Stand eines Budgets.
+ * level: 'ok' (unter 80 %), 'warn' (ab 80 %), 'over' (überschritten)
+ */
+export function budgetStatus(spentCents, budgetCents) {
+  const ratio = budgetCents ? spentCents / budgetCents : 0;
+  return {
+    spentCents,
+    budgetCents,
+    remainingCents: budgetCents - spentCents,
+    ratio,
+    level: ratio > 1 ? 'over' : ratio >= 0.8 ? 'warn' : 'ok',
+  };
+}

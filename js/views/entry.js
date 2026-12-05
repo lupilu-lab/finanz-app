@@ -4,6 +4,7 @@
 import * as store from '../store.js';
 import { parseAmount, formatEuro, todayISO, esc } from '../format.js';
 import { showToast, hideToast } from '../ui.js';
+import { budgetStatus } from '../stats.js';
 
 // Was gerade eingegeben wird. Bleibt erhalten, wenn man kurz die Ansicht wechselt.
 const draft = { amount: '', note: '', date: todayISO(), categoryId: null };
@@ -122,8 +123,20 @@ function saveEntry(categoryId, subcategoryId) {
 
   const cat = store.getCategory(categoryId);
   const sub = store.getSubcategory(categoryId, subcategoryId);
-  showToast(`${formatEuro(tx.amountCents)} · ${cat.name}${sub ? ' › ' + sub.name : ''}`, {
+  let message = `${formatEuro(tx.amountCents)} · ${cat.name}${sub ? ' › ' + sub.name : ''}`;
+
+  // Budget-Stand der Kategorie im Monat der Buchung anhängen
+  const budget = store.getBudget(categoryId);
+  if (budget) {
+    const st = budgetStatus(store.getSpent(categoryId, tx.date.slice(0, 7)), budget);
+    message += st.level === 'over'
+      ? `\n⚠ Budget um ${formatEuro(-st.remainingCents)} überschritten`
+      : `\nBudget: noch ${formatEuro(st.remainingCents)}`;
+  }
+
+  showToast(message, {
     actionLabel: 'Rückgängig',
+    duration: budget ? 5000 : 4000,
     onAction: () => {
       store.deleteTransaction(tx.id);
       Object.assign(draft, previous, { categoryId: null });

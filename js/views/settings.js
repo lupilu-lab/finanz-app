@@ -1,7 +1,7 @@
 // Ansicht "Einstellungen": Kategorien verwalten, Backup exportieren und importieren.
 
 import * as store from '../store.js';
-import { esc, todayISO } from '../format.js';
+import { esc, todayISO, parseAmount, centsToInput, formatEuro } from '../format.js';
 import { showToast } from '../ui.js';
 
 let root;
@@ -63,7 +63,9 @@ export function render(el) {
 
 function categoryRow(c, isFirst, isLast) {
   const subs = c.subcategories.filter((s) => !s.archived);
-  const subText = subs.length ? subs.map((s) => s.name).join(', ') : 'keine Unterkategorien';
+  const budget = store.getBudget(c.id);
+  const subText = (subs.length ? subs.map((s) => s.name).join(', ') : 'keine Unterkategorien')
+    + (budget ? ` · Budget ${formatEuro(budget)}` : '');
   return `
     <div class="cat-row ${c.archived ? 'archived' : ''}">
       <span class="swatch" style="background:${c.color}"></span>
@@ -136,6 +138,10 @@ function openCategoryEditor(id) {
       <h1 tabindex="-1" autofocus>${existing ? 'Kategorie bearbeiten' : 'Neue Kategorie'}</h1>
       <label class="field"><span>Name</span>
         <input name="name" type="text" value="${esc(existing?.name ?? '')}" required maxlength="40">
+      </label>
+      <label class="field"><span>Monatsbudget in € (optional)</span>
+        <input name="budget" type="text" inputmode="decimal" placeholder="kein Budget"
+               value="${existing && store.getBudget(existing.id) ? centsToInput(store.getBudget(existing.id)) : ''}">
       </label>
       <div class="field"><span class="muted" style="font-size:.85rem">Farbe</span>
         <div class="colors">
@@ -217,8 +223,20 @@ function openCategoryEditor(id) {
     });
   }
 
-  form.addEventListener('submit', () => {
+  const budgetInput = form.elements.budget;
+  budgetInput.addEventListener('input', () => budgetInput.setCustomValidity(''));
+
+  form.addEventListener('submit', (e) => {
     const name = form.elements.name.value.trim();
+    // Budget: leer = kein Budget, sonst muss es ein gültiger Betrag sein
+    const budgetText = budgetInput.value.trim();
+    const budgetCents = budgetText ? parseAmount(budgetText) : null;
+    if (budgetText && budgetCents === null) {
+      e.preventDefault();
+      budgetInput.setCustomValidity('Bitte einen gültigen Betrag eingeben, z. B. 300 – oder leer lassen');
+      budgetInput.reportValidity();
+      return;
+    }
     const cleanSubs = subs
       .map((s) => {
         // Name einer benutzten Unterkategorie geleert? → alten Namen behalten und archivieren
@@ -231,8 +249,10 @@ function openCategoryEditor(id) {
       .filter((s) => s.name.trim());
     if (existing) {
       store.updateCategory(existing.id, { name, color, subcategories: cleanSubs });
+      store.setBudget(existing.id, budgetCents);
     } else {
-      store.addCategory({ name, color, subcategories: cleanSubs.map((s) => s.name) });
+      const cat = store.addCategory({ name, color, subcategories: cleanSubs.map((s) => s.name) });
+      store.setBudget(cat.id, budgetCents);
     }
     close();
     render(root);
