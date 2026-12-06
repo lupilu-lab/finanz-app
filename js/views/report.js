@@ -1,53 +1,125 @@
-// Ansicht "Auswertung": Ausgaben eines Monats nach Kategorien, aufklappbar in Unterkategorien.
+// Ansicht "Auswertung": Übersicht für einen Zeitraum (nach Kategorien, aufklappbar bis zu
+// den einzelnen Buchungen) und Verlauf (gestapelte Säulen pro Monat).
 
 import * as store from '../store.js';
-import { monthSummary, shiftMonth, formatShare, budgetStatus } from '../stats.js';
-import { formatEuro, formatMonth, todayISO, esc } from '../format.js';
+import { rangeSummary, monthRange, shiftMonth, formatShare, budgetStatus } from '../stats.js';
+import { formatEuro, formatMonth, todayISO, fromISODate, esc } from '../format.js';
 import { openEditor } from '../editor.js';
+import { renderTrend } from './trend.js';
 
 let root;
+let mode = 'overview';           // 'overview' oder 'trend'
+let period = 'month';            // 'month', '3m', '12m', 'year', 'custom'
 let monthKey = todayISO().slice(0, 7);
+let customFrom = `${todayISO().slice(0, 7)}-01`;
+let customTo = todayISO();
 // Aufgeklappte Zeilen: Kategorie-ID bzw. "Kategorie-ID|Unterkategorie-ID"
 const expanded = new Set();
 
+const PERIODS = [
+  ['month', 'Monat'],
+  ['3m', 'Letzte 3 Monate'],
+  ['12m', 'Letzte 12 Monate'],
+  ['year', 'Dieses Jahr'],
+  ['custom', 'Eigener Zeitraum'],
+];
+
+/** Start- und Enddatum ("YYYY-MM-DD") des gewählten Zeitraums. */
+function currentRange() {
+  const today = todayISO();
+  const thisMonth = today.slice(0, 7);
+  switch (period) {
+    case 'month': return [`${monthKey}-01`, `${monthKey}-31`];
+    case '3m': return [`${shiftMonth(thisMonth, -2)}-01`, today];
+    case '12m': return [`${shiftMonth(thisMonth, -11)}-01`, today];
+    case 'year': return [`${today.slice(0, 4)}-01-01`, today];
+    default: return customFrom <= customTo ? [customFrom, customTo] : [customTo, customFrom];
+  }
+}
+
+/** "2026-10-01", "2026-12-06" → "1. Okt. – 6. Dez. 2026" */
+function formatRange(from, to) {
+  const f = fromISODate(from);
+  const t = fromISODate(to);
+  const sameYear = f.getFullYear() === t.getFullYear();
+  const left = f.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric' });
+  const right = t.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `${left} – ${right}`;
+}
+
 export function render(el) {
   root = el;
+  el.innerHTML = `
+    <div class="seg-control mode-switch" role="group" aria-label="Ansicht">
+      <button data-mode="overview" aria-pressed="${mode === 'overview'}">Übersicht</button>
+      <button data-mode="trend" aria-pressed="${mode === 'trend'}">Verlauf</button>
+    </div>
+    <div id="mode-body"></div>
+  `;
+  el.querySelectorAll('[data-mode]').forEach((b) =>
+    b.addEventListener('click', () => { mode = b.dataset.mode; render(root); }));
+
+  const body = el.querySelector('#mode-body');
+  if (mode === 'trend') renderTrend(body);
+  else renderOverview(body);
+}
+
+function renderOverview(el) {
   const currentMonth = todayISO().slice(0, 7);
   if (monthKey > currentMonth) monthKey = currentMonth;
+  const [from, to] = currentRange();
 
-  const summary = monthSummary(store.getTransactions(), monthKey, store.getCategory);
+  const summary = rangeSummary(store.getTransactions(), from, to, store.getCategory);
   const { totalCents, count, categories } = summary;
   const maxCents = categories[0]?.totalCents ?? 0;
-  const pending = store.getInbox().filter((i) => i.type === 'expense' && i.date.startsWith(monthKey)).length;
+  const pending = store.getInbox().filter((i) => i.type === 'expense' && i.date >= from && i.date <= to).length;
+  const monthCount = monthRange(from.slice(0, 7), to.slice(0, 7)).length;
 
-  // Budgets: alle aktiven Kategorien mit Budget, in der eingestellten Reihenfolge
-  const budgets = store.getCategories()
+  // Budgets gelten pro Monat, darum nur in der Monatsansicht
+  const budgets = period !== 'month' ? [] : store.getCategories()
     .filter((c) => store.getBudget(c.id))
     .map((c) => ({ c, st: budgetStatus(store.getSpent(c.id, monthKey), store.getBudget(c.id)) }));
 
   el.innerHTML = `
-    <div class="month-nav">
-      <button id="prev" aria-label="Vorheriger Monat">‹</button>
-      <h1>${esc(formatMonth(monthKey))}</h1>
-      <button id="next" aria-label="Nächster Monat" ${monthKey >= currentMonth ? 'disabled' : ''}>›</button>
-    </div>
+    <label class="period-select">
+      <span class="muted small">Zeitraum</span>
+      <select id="period">
+        ${PERIODS.map(([v, label]) => `<option value="${v}" ${v === period ? 'selected' : ''}>${label}</option>`).join('')}
+      </select>
+    </label>
+
+    ${period === 'month' ? `
+      <div class="month-nav">
+        <button id="prev" aria-label="Vorheriger Monat">‹</button>
+        <h1>${esc(formatMonth(monthKey))}</h1>
+        <button id="next" aria-label="Nächster Monat" ${monthKey >= currentMonth ? 'disabled' : ''}>›</button>
+      </div>`
+    : period === 'custom' ? `
+      <div class="row custom-range">
+        <label class="field"><span>Von</span><input type="date" id="from" value="${customFrom}" max="${todayISO()}"></label>
+        <label class="field"><span>Bis</span><input type="date" id="to" value="${customTo}" max="${todayISO()}"></label>
+      </div>`
+    : `<h1 class="range-title">${esc(formatRange(from, to))}</h1>`}
 
     <div class="month-total">
-      <div class="muted">Ausgaben</div>
+      <div class="muted">Ausgaben${period === 'custom' ? ` · ${esc(formatRange(from, to))}` : ''}</div>
       <div class="value">${formatEuro(totalCents)}</div>
-      <div class="muted small">${count} ${count === 1 ? 'Buchung' : 'Buchungen'}</div>
+      <div class="muted small">
+        ${count} ${count === 1 ? 'Buchung' : 'Buchungen'}
+        ${monthCount > 1 && count ? ` · Ø ${formatEuro(Math.round(totalCents / monthCount))} pro Monat (${monthCount} Monate)` : ''}
+      </div>
     </div>
 
     ${pending ? `
       <div class="banner">
-        ${pending} importierte ${pending === 1 ? 'Ausgabe wartet' : 'Ausgaben warten'} aus diesem Monat noch auf Prüfung
+        ${pending} importierte ${pending === 1 ? 'Ausgabe wartet' : 'Ausgaben warten'} aus diesem Zeitraum noch auf Prüfung
         und ${pending === 1 ? 'fehlt' : 'fehlen'} in dieser Auswertung.
         <button class="btn-ghost" id="go-review">Jetzt prüfen →</button>
       </div>` : ''}
 
     ${budgets.length ? budgetSection(budgets) : ''}
 
-    ${count === 0 ? '<p class="empty">Keine Ausgaben in diesem Monat.</p>' : `
+    ${count === 0 ? '<p class="empty">Keine Ausgaben in diesem Zeitraum.</p>' : `
       <h2>Nach Kategorie</h2>
       <div class="seg" role="img" aria-label="Aufteilung: ${esc(categories.map((c) => `${c.name} ${formatShare(c.totalCents, totalCents)}`).join(', '))}">
         ${categories.map((c) => `
@@ -62,10 +134,13 @@ export function render(el) {
     `}
   `;
 
-  el.querySelector('#prev').addEventListener('click', () => { monthKey = shiftMonth(monthKey, -1); render(root); });
+  el.querySelector('#period').addEventListener('change', (e) => { period = e.target.value; render(root); });
+  el.querySelector('#prev')?.addEventListener('click', () => { monthKey = shiftMonth(monthKey, -1); render(root); });
+  el.querySelector('#next')?.addEventListener('click', () => { monthKey = shiftMonth(monthKey, 1); render(root); });
+  el.querySelector('#from')?.addEventListener('change', (e) => { if (e.target.value) { customFrom = e.target.value; render(root); } });
+  el.querySelector('#to')?.addEventListener('change', (e) => { if (e.target.value) { customTo = e.target.value; render(root); } });
   el.querySelector('#go-review')?.addEventListener('click', () =>
     document.querySelector('.tabbar [data-view="review"]').click());
-  el.querySelector('#next').addEventListener('click', () => { monthKey = shiftMonth(monthKey, 1); render(root); });
   el.querySelectorAll('[data-toggle]').forEach((btn) =>
     btn.addEventListener('click', () => toggle(btn.dataset.toggle)));
   el.querySelectorAll('[data-edit-tx]').forEach((btn) =>

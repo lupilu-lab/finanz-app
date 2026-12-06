@@ -433,3 +433,73 @@ details.import-details div { padding: 4px 0; border-bottom: 1px solid var(--line
   color: var(--accent);
   font-size: 1.1rem;
 }
+
+/* ============================================================
+   Auswertung: Umschalter, Zeitraum, Verlaufsdiagramm
+   ============================================================ */
+.seg-control {
+  display: flex;
+  background: var(--line);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+.seg-control button {
+  flex: 1;
+  background: transparent;
+  border-radius: 8px;
+  padding: 8px 6px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.seg-control button[aria-pressed="true"] { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+
+.period-select { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.period-select select { flex: 1; }
+.range-title { font-size: 1.15rem; text-align: center; margin: 6px 0 12px; }
+.custom-range { gap: 10px; }
+.custom-range .field { margin: 0 0 10px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  min-height: 34px;
+  border-radius: 17px;
+  font-size: 0.85rem;
+  border: 1px solid var(--line);
+}
+.chip .swatch-rect { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; background: transparent; }
+.chip[aria-pressed="false"] .swatch-rect { opacity: 0.25; }
+.legend-hint { margin: 6px 0 4px; }
+.legend-hint .btn-ghost { padding: 2px 4px; font-size: 0.85rem; }
+
+.chart { background: var(--card); border-radius: var(--radius); padding: 8px 4px 0; margin: 8px 0; overflow: hidden; }
+.chart svg { display: block; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .grid.base { stroke: var(--muted); opacity: 0.5; }
+.chart .axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .axis.sel { fill: var(--text); font-weight: 700; }
+.chart .sel-band { fill: var(--text); opacity: 0.06; }
+.chart .hit { fill: transparent; cursor: pointer; outline: none; }
+.chart .hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
+
+.readout { background: var(--card); border-radius: var(--radius); padding: 10px 14px; }
+.readout-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.readout-head strong { font-size: 1.2rem; }
+.readout-row { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; font-size: 0.92rem; }
+.readout-row .key { width: 14px; height: 3px; border-radius: 2px; flex: none; align-self: center; }
+.readout-row strong { min-width: 6.2em; font-variant-numeric: tabular-nums; }
+.readout-row small { font-size: 0.75rem; }
+
+.table-view { margin: 12px 0; }
+.table-view summary { color: var(--accent); cursor: pointer; padding: 6px 0; }
+.table-scroll { overflow-x: auto; background: var(--card); border-radius: var(--radius); }
+.table-scroll table { border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.table-scroll th, .table-scroll td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.table-scroll tbody th { text-align: left; font-weight: 400; position: sticky; left: 0; background: var(--card); }
+.table-scroll tr.total th, .table-scroll tr.total td { font-weight: 700; }

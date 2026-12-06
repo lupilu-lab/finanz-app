@@ -4,7 +4,7 @@
 // Nur dann lädt das Handy die neuen Dateien. Die neue Version ist ab dem
 // übernächsten Öffnen aktiv: beim ersten Öffnen wird sie im Hintergrund geladen.
 
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE = `finanzen-${VERSION}`;
 
 const FILES = [
@@ -23,6 +23,7 @@ const FILES = [
   './js/views/list.js',
   './js/views/report.js',
   './js/views/review.js',
+  './js/views/trend.js',
   './js/views/settings.js',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',

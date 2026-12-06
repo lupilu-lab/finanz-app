@@ -12,12 +12,17 @@
  *          Kategorien und Unterkategorien sind nach Betrag sortiert (größte zuerst).
  */
 export function monthSummary(transactions, monthKey, getCategory) {
+  return rangeSummary(transactions, `${monthKey}-01`, `${monthKey}-31`, getCategory);
+}
+
+/** Wie monthSummary, aber für einen beliebigen Zeitraum (beide Tage eingeschlossen, "YYYY-MM-DD"). */
+export function rangeSummary(transactions, fromISO, toISO, getCategory) {
   const byCat = new Map();
   let totalCents = 0;
   let count = 0;
 
   for (const t of transactions) {
-    if (t.type !== 'expense' || !t.date.startsWith(monthKey)) continue;
+    if (t.type !== 'expense' || t.date < fromISO || t.date > toISO) continue;
     totalCents += t.amountCents;
     count += 1;
 
@@ -92,4 +97,71 @@ export function budgetStatus(spentCents, budgetCents) {
     ratio,
     level: ratio > 1 ? 'over' : ratio >= 0.8 ? 'warn' : 'ok',
   };
+}
+
+/** Liste der Monate von "2026-07" bis "2026-12" (beide eingeschlossen). */
+export function monthRange(fromKey, toKey) {
+  const months = [];
+  for (let m = fromKey; m <= toKey; m = shiftMonth(m, 1)) months.push(m);
+  return months;
+}
+
+/**
+ * Ausgaben pro Kategorie und Monat für das Verlaufsdiagramm.
+ * Die größten Kategorien (über den ganzen Zeitraum) bekommen eine eigene Reihe,
+ * der Rest wird zu "Weitere" zusammengefasst, damit nicht zu viele Farben nötig sind.
+ *
+ * @returns { months, series: [{ id, name, color, values: [Cent pro Monat], total, isOther }] }
+ *          Reihen nach Gesamtbetrag sortiert (größte zuerst, "Weitere" immer zuletzt).
+ */
+export function monthlySeries(transactions, months, getCategory, maxSeries = 7) {
+  const index = new Map(months.map((m, i) => [m, i]));
+  const byCat = new Map();
+  for (const t of transactions) {
+    if (t.type !== 'expense') continue;
+    const i = index.get(t.date.slice(0, 7));
+    if (i === undefined) continue;
+    const key = t.categoryId ?? 'none';
+    if (!byCat.has(key)) {
+      const cat = getCategory(t.categoryId);
+      byCat.set(key, {
+        id: key,
+        name: cat?.name ?? 'Ohne Kategorie',
+        color: cat?.color ?? '#7d7d7d',
+        values: months.map(() => 0),
+        total: 0,
+        isOther: false,
+      });
+    }
+    const s = byCat.get(key);
+    s.values[i] += t.amountCents;
+    s.total += t.amountCents;
+  }
+
+  const sorted = [...byCat.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'de'));
+  if (sorted.length <= maxSeries + 1) return { months, series: sorted };
+
+  const keep = sorted.slice(0, maxSeries);
+  const rest = sorted.slice(maxSeries);
+  const other = {
+    id: 'other',
+    name: 'Weitere',
+    color: null,
+    values: months.map((_, i) => rest.reduce((sum, s) => sum + s.values[i], 0)),
+    total: rest.reduce((sum, s) => sum + s.total, 0),
+    isOther: true,
+    members: rest.map((s) => s.name),
+  };
+  return { months, series: [...keep, other] };
+}
+
+/** Schöne Achsen-Schritte: 1, 2, 2,5 oder 5 mal Zehnerpotenz, sodass ca. `count` Linien entstehen. */
+export function niceTicks(max, count = 4) {
+  if (max <= 0) return [0];
+  const raw = max / count;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((f) => f * pow).find((s) => s >= raw);
+  const ticks = [];
+  for (let v = 0; v < max + step * 0.999; v += step) ticks.push(Math.round(v));
+  return ticks;
 }
