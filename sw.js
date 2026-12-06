@@ -4,7 +4,7 @@
 // Nur dann lädt das Handy die neuen Dateien. Die neue Version ist ab dem
 // übernächsten Öffnen aktiv: beim ersten Öffnen wird sie im Hintergrund geladen.
 
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = `finanzen-${VERSION}`;
 
 const FILES = [
@@ -53,4 +53,9 @@ self.addEventListener('fetch', (event) => {
     caches.match(event.request, { ignoreSearch: true })
       .then((cached) => cached ?? fetch(event.request)),
   );
+});
+
+// Die App fragt nach der Versionsnummer (wird unter Einstellungen angezeigt)
+self.addEventListener('message', (event) => {
+  if (event.data === 'version') event.source.postMessage({ version: VERSION });
 });

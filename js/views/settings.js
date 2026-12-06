@@ -65,8 +65,11 @@ export function render(el) {
       <button id="import">Backup importieren …</button>
       <input type="file" id="import-file" hidden>
     </div>
+
+    <p class="muted small" style="text-align:center;margin-top:24px" id="app-version">App-Version: …</p>
   `;
 
+  showAppVersion();
   el.querySelector('#export').addEventListener('click', exportBackup);
   el.querySelector('#import').addEventListener('click', () => el.querySelector('#import-file').click());
   el.querySelector('#import-file').addEventListener('change', (e) => importBackup(e.target.files[0]));
@@ -110,6 +113,23 @@ function categoryRow(c, isFirst, isLast) {
            <button data-move="1" data-id="${c.id}" ${isLast ? 'disabled style="visibility:hidden"' : ''} aria-label="Nach unten">↓</button>
            <button data-edit="${c.id}" aria-label="Bearbeiten">✎</button>`}
     </div>`;
+}
+
+/** Fragt den Service Worker nach der Versionsnummer und zeigt sie unten an. */
+function showAppVersion() {
+  const sw = navigator.serviceWorker;
+  if (!sw?.controller) {
+    root.querySelector('#app-version').textContent = 'App-Version: nicht installiert (Entwicklung)';
+    return;
+  }
+  const onMessage = (e) => {
+    if (!e.data?.version) return;
+    sw.removeEventListener('message', onMessage);
+    const el = root.querySelector('#app-version');
+    if (el) el.textContent = `App-Version: ${e.data.version}`;
+  };
+  sw.addEventListener('message', onMessage);
+  sw.controller.postMessage('version');
 }
 
 function ruleRow(r) {
