@@ -38,6 +38,6 @@ export function updateBadge() {
   const badge = document.querySelector('.tabbar [data-view="review"] .badge');
   if (!badge) return;
   const n = countInbox();
-  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.textContent = String(n); // immer die echte Anzahl
   badge.hidden = n === 0;
 }

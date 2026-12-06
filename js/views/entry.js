@@ -1,27 +1,56 @@
-// Ansicht "Eintragen": Ausgabe in wenigen Sekunden erfassen.
+// Fenster "Manuell hinzufügen": eine Buchung in wenigen Sekunden erfassen.
 // Ablauf: Betrag tippen → Kategorie-Kachel → Unterkategorie-Kachel → gespeichert.
 
 import * as store from '../store.js';
 import { parseAmount, formatEuro, todayISO, esc } from '../format.js';
-import { showToast, hideToast } from '../ui.js';
+import { showToast } from '../ui.js';
 import { budgetStatus } from '../stats.js';
 
-// Was gerade eingegeben wird. Bleibt erhalten, wenn man kurz die Ansicht wechselt.
-const draft = { amount: '', note: '', date: todayISO(), categoryId: null };
+let draft;      // was gerade eingegeben wird
+let body;       // Inhalt des Fensters
+let dialog;
+let onChange;   // wird nach Speichern/Rückgängig aufgerufen (Liste neu zeichnen)
 
-let root;
+/** Öffnet das Fenster. Muss direkt aus einem Tipp aufgerufen werden, damit die Tastatur aufgeht. */
+export function openEntryDialog(changed = () => {}) {
+  onChange = changed;
+  draft = { type: 'expense', amount: '', note: '', date: todayISO(), categoryId: null };
 
-export function render(el) {
-  root = el;
-  // Wenn die App über Nacht offen war, ist "heute" ein anderer Tag
-  if (!draft.amount && !draft.note) draft.date = todayISO();
+  dialog = document.createElement('dialog');
+  dialog.className = 'entry-dialog';
+  dialog.innerHTML = `
+    <div class="entry-head">
+      <h1>Manuell hinzufügen</h1>
+      <button class="btn-ghost close" aria-label="Schließen">✕</button>
+    </div>
+    <div class="entry-body"></div>`;
+  document.body.append(dialog);
+  body = dialog.querySelector('.entry-body');
+  dialog.querySelector('.close').addEventListener('click', close);
+  dialog.addEventListener('cancel', () => setTimeout(() => dialog.remove()));
 
-  el.innerHTML = `
+  render();
+  dialog.showModal();
+  body.querySelector('#amount').focus();
+}
+
+function close() {
+  dialog.close();
+  dialog.remove();
+}
+
+function render() {
+  body.innerHTML = `
+    <div class="seg-control" role="group" aria-label="Art der Buchung">
+      <button data-type="expense" aria-pressed="${draft.type === 'expense'}">Ausgabe</button>
+      <button data-type="income" aria-pressed="${draft.type === 'income'}">Einnahme</button>
+    </div>
     <div class="amount-wrap">
       <input id="amount" class="amount-input" type="text" inputmode="decimal"
              placeholder="0,00" autocomplete="off" aria-label="Betrag" value="${esc(draft.amount)}">
       <span class="currency">€</span>
     </div>
+    <p class="entry-error" id="entry-error" hidden>Bitte zuerst einen Betrag eingeben.</p>
     <div class="entry-extra">
       <input id="note" type="text" placeholder="Notiz (optional)" value="${esc(draft.note)}" aria-label="Notiz">
       <input id="date" type="date" value="${draft.date}" aria-label="Datum">
@@ -29,26 +58,34 @@ export function render(el) {
     <div id="picker"></div>
   `;
 
-  const amountEl = el.querySelector('#amount');
-  amountEl.addEventListener('input', () => { draft.amount = amountEl.value; });
-  el.querySelector('#note').addEventListener('input', (e) => { draft.note = e.target.value; });
-  el.querySelector('#date').addEventListener('change', (e) => { draft.date = e.target.value || todayISO(); });
+  const amountEl = body.querySelector('#amount');
+  amountEl.addEventListener('input', () => {
+    draft.amount = amountEl.value;
+    body.querySelector('#entry-error').hidden = true;
+  });
+  body.querySelector('#note').addEventListener('input', (e) => { draft.note = e.target.value; });
+  body.querySelector('#date').addEventListener('change', (e) => { draft.date = e.target.value || todayISO(); });
+  body.querySelectorAll('[data-type]').forEach((b) =>
+    b.addEventListener('click', () => {
+      draft.type = b.dataset.type;
+      draft.categoryId = null;
+      render();
+    }));
 
   renderPicker();
-  amountEl.focus();
 }
 
 /** Zeigt entweder die Kategorie-Kacheln oder die Unterkategorie-Kacheln der gewählten Kategorie. */
 function renderPicker() {
-  const picker = root.querySelector('#picker');
+  const picker = body.querySelector('#picker');
   const usage = store.getUsageCounts();
   const byUsage = (a, b) => (usage[b.id] ?? 0) - (usage[a.id] ?? 0);
 
   const cat = draft.categoryId ? store.getCategory(draft.categoryId) : null;
 
   if (!cat) {
-    // Stabile Sortierung: häufig genutzte zuerst, sonst eingestellte Reihenfolge
-    const cats = store.getCategories().sort(byUsage);
+    // Häufig genutzte zuerst, sonst eingestellte Reihenfolge
+    const cats = store.getCategories({ kind: draft.type }).sort(byUsage);
     picker.innerHTML = cats.length
       ? `<div class="tiles">${cats.map((c) => `
           <button class="tile" data-cat="${c.id}" style="--tile-color:${c.color}">${esc(c.name)}</button>`).join('')}
@@ -81,10 +118,8 @@ function renderPicker() {
 
 function chooseCategory(categoryId) {
   if (!checkAmount()) return;
-  hideToast();
   const cat = store.getCategory(categoryId);
-  const hasSubs = cat.subcategories.some((s) => !s.archived);
-  if (!hasSubs) {
+  if (!cat.subcategories.some((s) => !s.archived)) {
     saveEntry(categoryId, null); // Kategorie ohne Unterkategorien → sofort speichern
     return;
   }
@@ -92,41 +127,37 @@ function chooseCategory(categoryId) {
   renderPicker();
 }
 
-/** Prüft den Betrag. Wenn er ungültig ist, wackelt das Feld kurz. */
+/** Prüft den Betrag. Wenn er ungültig ist, wackelt das Feld kurz und ein Hinweis erscheint. */
 function checkAmount() {
   if (parseAmount(draft.amount) !== null) return true;
-  const wrap = root.querySelector('.amount-wrap');
+  const wrap = body.querySelector('.amount-wrap');
   wrap.classList.remove('shake');
   void wrap.offsetWidth; // Animation neu starten
   wrap.classList.add('shake');
-  root.querySelector('#amount').focus();
-  showToast('Bitte zuerst einen Betrag eingeben');
+  body.querySelector('#entry-error').hidden = false;
+  body.querySelector('#amount').focus();
   return false;
 }
 
 function saveEntry(categoryId, subcategoryId) {
   if (!checkAmount()) return;
   const tx = store.addTransaction({
-    type: 'expense',
+    type: draft.type,
     amountCents: parseAmount(draft.amount),
     date: draft.date,
     categoryId,
     subcategoryId,
     note: draft.note,
   });
-
-  // Eingabe zurücksetzen für die nächste Ausgabe
-  const previous = { ...draft };
-  Object.assign(draft, { amount: '', note: '', date: todayISO(), categoryId: null });
-  render(root);
-  root.querySelector('#amount').blur(); // Tastatur zuklappen, damit die Meldung sichtbar ist
+  close();
+  onChange();
 
   const cat = store.getCategory(categoryId);
   const sub = store.getSubcategory(categoryId, subcategoryId);
-  let message = `${formatEuro(tx.amountCents)} · ${cat.name}${sub ? ' › ' + sub.name : ''}`;
+  let message = `${tx.type === 'income' ? '+' : ''}${formatEuro(tx.amountCents)} · ${cat.name}${sub ? ' › ' + sub.name : ''}`;
 
   // Budget-Stand der Kategorie im Monat der Buchung anhängen
-  const budget = store.getBudget(categoryId);
+  const budget = tx.type === 'expense' ? store.getBudget(categoryId) : null;
   if (budget) {
     const st = budgetStatus(store.getSpent(categoryId, tx.date.slice(0, 7)), budget);
     message += st.level === 'over'
@@ -139,8 +170,7 @@ function saveEntry(categoryId, subcategoryId) {
     duration: budget ? 5000 : 4000,
     onAction: () => {
       store.deleteTransaction(tx.id);
-      Object.assign(draft, previous, { categoryId: null });
-      if (root.isConnected && !root.hidden) render(root);
+      onChange();
       showToast('Buchung entfernt');
     },
   });

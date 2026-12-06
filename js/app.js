@@ -1,6 +1,5 @@
 // Einstiegspunkt der App: kümmert sich um die Navigation zwischen den Ansichten.
 
-import * as entryView from './views/entry.js';
 import * as listView from './views/list.js';
 import * as reportView from './views/report.js';
 import * as reviewView from './views/review.js';
@@ -8,7 +7,6 @@ import { updateBadge, showToast } from './ui.js';
 import * as settingsView from './views/settings.js';
 
 const views = {
-  entry: { el: document.getElementById('view-entry'), module: entryView },
   list: { el: document.getElementById('view-list'), module: listView },
   review: { el: document.getElementById('view-review'), module: reviewView },
   report: { el: document.getElementById('view-report'), module: reportView },
@@ -31,7 +29,7 @@ document.querySelectorAll('.tabbar button').forEach((btn) => {
   btn.addEventListener('click', () => showView(btn.dataset.view));
 });
 
-showView('entry');
+showView('list');
 
 // Service Worker anmelden: macht die App offline-fähig und installierbar
 if ('serviceWorker' in navigator) {

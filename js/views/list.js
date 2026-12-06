@@ -3,6 +3,7 @@
 import * as store from '../store.js';
 import { formatEuro, formatDayHeading, formatMonth, todayISO, esc } from '../format.js';
 import { openEditor } from '../editor.js';
+import { openEntryDialog } from './entry.js';
 
 let root;
 
@@ -19,8 +20,10 @@ export function render(el) {
 
   if (!transactions.length) {
     el.innerHTML = `
-      <h1>Buchungen</h1>
-      <p class="empty">Noch keine Buchungen.<br>Tippe unten auf ＋, um die erste Ausgabe einzutragen.</p>`;
+      ${headerHTML()}
+      <p class="empty">Noch keine Buchungen.<br>
+        Importiere einen Kontoauszug unter ⚙ Einstellungen<br>oder füge oben eine Buchung manuell hinzu.</p>`;
+    bindHeader(el);
     return;
   }
 
@@ -32,7 +35,7 @@ export function render(el) {
   }
 
   el.innerHTML = `
-    <h1>Buchungen</h1>
+    ${headerHTML()}
     ${store.isBackupOverdue() ? `
       <div class="banner">
         Dein letztes Backup ist über 30 Tage her.
@@ -54,8 +57,22 @@ export function render(el) {
 
   el.querySelectorAll('[data-tx]').forEach((btn) =>
     btn.addEventListener('click', () => openEditor(btn.dataset.tx, () => { if (!root.hidden) render(root); })));
+  bindHeader(el);
   el.querySelector('#go-backup')?.addEventListener('click', () =>
     document.querySelector('.tabbar [data-view="settings"]').click());
+}
+
+function headerHTML() {
+  return `
+    <div class="list-head">
+      <h1>Buchungen</h1>
+      <button class="btn-primary" id="add-manual">＋ Manuell hinzufügen</button>
+    </div>`;
+}
+
+function bindHeader(el) {
+  el.querySelector('#add-manual').addEventListener('click', () =>
+    openEntryDialog(() => { if (!root.hidden) render(root); }));
 }
 
 function rowHTML(t) {

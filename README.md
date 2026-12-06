@@ -15,7 +15,7 @@ Alle Daten bleiben lokal auf dem Handy (im Browser-Speicher). Es gibt keinen Ser
 | `js/ui.js` | Kurze Meldungen unten („Gespeichert · Rückgängig“) |
 | `js/stats.js` | Berechnungen für Auswertung und Budgets |
 | `js/importer.js` | CSV-Kontoauszug lesen und Kategorien zuordnen (eingebaute Stichwort-Regeln) |
-| `js/views/*.js` | Die Ansichten: Eintragen, Liste, Prüfen, Auswertung, Einstellungen |
+| `js/views/*.js` | Die Ansichten: Auswertung (mit Verlauf), Prüfen, Liste (mit „Manuell hinzufügen“), Einstellungen |
 | `manifest.json`, `icons/` | Name und Icon für den Home-Bildschirm |
 | `sw.js` | Service Worker: macht die App offline-fähig |
 

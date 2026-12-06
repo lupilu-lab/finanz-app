@@ -19,11 +19,8 @@
 </head>
 <body>
   <main>
-    <!-- Ansicht 1: Schnelleingabe -->
-    <section id="view-entry" class="view"></section>
-
-    <!-- Ansicht 2: Liste aller Buchungen -->
-    <section id="view-list" class="view" hidden></section>
+    <!-- Liste aller Buchungen (Startansicht, mit "Manuell hinzufügen") -->
+    <section id="view-list" class="view"></section>
 
     <!-- Ansicht: Prüfen (importierte Positionen ohne eindeutige Kategorie) -->
     <section id="view-review" class="view" hidden></section>
@@ -37,10 +34,9 @@
 
   <!-- Untere Navigation -->
   <nav class="tabbar">
-    <button data-view="list">☰<span>Liste</span></button>
-    <button data-view="review">✓<span>Prüfen</span><b class="badge" hidden></b></button>
-    <button data-view="entry" class="active">＋<span>Eintragen</span></button>
     <button data-view="report">◔<span>Auswertung</span></button>
+    <button data-view="review">✓<span>Prüfen</span><b class="badge" hidden></b></button>
+    <button data-view="list" class="active">☰<span>Liste</span></button>
     <button data-view="settings">⚙<span>Einstellungen</span></button>
   </nav>
 

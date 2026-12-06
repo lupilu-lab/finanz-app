@@ -525,3 +525,15 @@ details.section > summary span:first-of-type { flex: 1; }
 details.section > summary .count { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
 details.section[open] > summary { border-radius: var(--radius) var(--radius) 0 0; margin-bottom: 2px; }
 .section-body { padding-top: 6px; }
+
+/* Buchungen: Kopfzeile mit "Manuell hinzufügen" */
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 14px; }
+.list-head h1 { margin: 0; }
+.list-head .btn-primary { padding: 10px 14px; font-size: 0.95rem; }
+
+/* Fenster "Manuell hinzufügen" */
+dialog.entry-dialog { width: min(96vw, 520px); padding: 14px; }
+.entry-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.entry-head h1 { margin: 0; font-size: 1.2rem; }
+.entry-head .close { font-size: 1.2rem; padding: 6px 10px; color: var(--muted); }
+.entry-error { color: var(--status-critical-text); font-size: 0.9rem; margin: -4px 0 10px; text-align: center; }
