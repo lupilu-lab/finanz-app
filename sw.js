@@ -4,7 +4,7 @@
 // Nur dann lädt das Handy die neuen Dateien. Die neue Version ist ab dem
 // übernächsten Öffnen aktiv: beim ersten Öffnen wird sie im Hintergrund geladen.
 
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = `finanzen-${VERSION}`;
 
 const FILES = [

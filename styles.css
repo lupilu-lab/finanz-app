@@ -27,6 +27,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* "hidden" gilt immer, auch gegen andere Regeln */
 
 html, body {
   margin: 0;
@@ -503,3 +504,24 @@ details.import-details div { padding: 4px 0; border-bottom: 1px solid var(--line
 .table-scroll th, .table-scroll td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
 .table-scroll tbody th { text-align: left; font-weight: 400; position: sticky; left: 0; background: var(--card); }
 .table-scroll tr.total th, .table-scroll tr.total td { font-weight: 700; }
+
+/* Aufklappbare Bereiche in den Einstellungen */
+details.section { margin: 18px 0 0; }
+details.section > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--card);
+  border-radius: var(--radius);
+  font-weight: 600;
+  cursor: pointer;
+}
+details.section > summary::-webkit-details-marker { display: none; }
+details.section > summary::before { content: '›'; color: var(--muted); transition: transform 0.15s; width: 0.8em; }
+details.section[open] > summary::before { transform: rotate(90deg); }
+details.section > summary span:first-of-type { flex: 1; }
+details.section > summary .count { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+details.section[open] > summary { border-radius: var(--radius) var(--radius) 0 0; margin-bottom: 2px; }
+.section-body { padding-top: 6px; }

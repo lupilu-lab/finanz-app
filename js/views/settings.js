@@ -6,6 +6,20 @@ import { showToast, updateBadge } from '../ui.js';
 import { decodeFile, readStatement, planImport } from '../importer.js';
 
 let root;
+const openSections = new Set(); // aufgeklappte Bereiche (bleiben beim Neuzeichnen offen)
+
+/** Aufklappbarer Bereich mit Überschrift und Anzahl. */
+function section(key, title, count, content) {
+  return `
+    <details class="section" data-section="${key}" ${openSections.has(key) ? 'open' : ''}>
+      <summary><span>${esc(title)}</span><span class="count">${count}</span></summary>
+      <div class="section-body">${content}</div>
+    </details>`;
+}
+
+function formatBackupDate(iso) {
+  return iso ? new Date(iso).toLocaleDateString('de-DE') : 'noch nie';
+}
 
 export function render(el) {
   root = el;
@@ -33,31 +47,11 @@ export function render(el) {
       <input type="file" id="csv-file" accept=".csv,text/csv,text/plain" hidden>
     </div>
 
-    <h2>Ausgabe-Kategorien</h2>
-    <div class="card">${rows(expense)}</div>
-    <p><button class="btn-primary" data-add="expense" style="width:100%">＋ Neue Ausgabe-Kategorie</button></p>
-
-    <h2>Einnahme-Kategorien</h2>
-    <div class="card">${rows(income)}</div>
-    <p><button data-add="income" style="width:100%">＋ Neue Einnahme-Kategorie</button></p>
-
-    ${archived.length ? `
-      <h2>Archiviert</h2>
-      <p class="muted" style="font-size:.85rem;margin-top:0">Erscheinen nicht mehr bei der Eingabe, alte Buchungen behalten sie.</p>
-      <div class="card">${archived.map((c) => categoryRow(c, true, true)).join('')}</div>
-    ` : ''}
-
-    ${rules.length ? `
-      <h2>Gelernte Zuordnungen</h2>
-      <p class="muted small" style="margin-top:0">Beim Import: Empfänger enthält … → Kategorie.</p>
-      <div class="card">${rules.map(ruleRow).join('')}</div>
-    ` : ''}
-
     <h2>Backup</h2>
     <p class="muted" style="font-size:.85rem;margin-top:0">
       Deine Daten liegen nur auf diesem Gerät. Exportiere regelmäßig ein Backup,
       z. B. in die Dateien-App oder iCloud Drive.<br>
-      Letztes Backup: <strong>${lastBackup ? esc(new Date(lastBackup).toLocaleDateString('de-DE')) : 'noch nie'}</strong>
+      Letztes Backup: <strong>${esc(formatBackupDate(lastBackup))}</strong>
       · ${store.countTransactions()} Buchungen
     </p>
     <div class="stack">
@@ -66,15 +60,37 @@ export function render(el) {
       <input type="file" id="import-file" hidden>
     </div>
 
+    ${section('expense', 'Ausgabe-Kategorien', expense.length, `
+      <div class="card">${rows(expense)}</div>
+      <p><button class="btn-primary" data-add="expense" style="width:100%">＋ Neue Ausgabe-Kategorie</button></p>`)}
+
+    ${section('income', 'Einnahme-Kategorien', income.length, `
+      <div class="card">${rows(income)}</div>
+      <p><button data-add="income" style="width:100%">＋ Neue Einnahme-Kategorie</button></p>`)}
+
+    ${archived.length ? section('archived', 'Archivierte Kategorien', archived.length, `
+      <p class="muted small" style="margin-top:0">Erscheinen nicht mehr bei der Eingabe, alte Buchungen behalten sie.</p>
+      <div class="card">${archived.map((c) => categoryRow(c, true, true)).join('')}</div>`) : ''}
+
+    ${rules.length ? section('rules', 'Gelernte Zuordnungen', rules.length, `
+      <p class="muted small" style="margin-top:0">Beim Import: Empfänger enthält … → Kategorie.</p>
+      <div class="card">${rules.map(ruleRow).join('')}</div>`) : ''}
+
     <p class="muted small" style="text-align:center;margin-top:24px" id="app-version">App-Version: …</p>
   `;
 
   showAppVersion();
+  el.querySelectorAll('details[data-section]').forEach((d) =>
+    d.addEventListener('toggle', () => {
+      if (d.open) openSections.add(d.dataset.section); else openSections.delete(d.dataset.section);
+    }));
   el.querySelector('#export').addEventListener('click', exportBackup);
-  el.querySelector('#import').addEventListener('click', () => el.querySelector('#import-file').click());
+  el.querySelector('#import').addEventListener('click', () =>
+    askBackupFirst('Backup importieren', () => el.querySelector('#import-file').click()));
   el.querySelector('#import-file').addEventListener('change', (e) => importBackup(e.target.files[0]));
 
-  el.querySelector('#csv-import').addEventListener('click', () => el.querySelector('#csv-file').click());
+  el.querySelector('#csv-import').addEventListener('click', () =>
+    askBackupFirst('Kontoauszug importieren', () => el.querySelector('#csv-file').click()));
   el.querySelector('#csv-file').addEventListener('change', (e) => importStatement(e.target.files[0]));
   el.querySelectorAll('[data-add]').forEach((b) =>
     b.addEventListener('click', () => openCategoryEditor(null, b.dataset.add)));
@@ -211,6 +227,7 @@ async function importStatement(file) {
 
 // ---------- Backup ----------
 
+/** Exportiert ein Backup. Gibt true zurück, wenn es gesichert wurde (false bei Abbruch). */
 async function exportBackup() {
   const json = store.exportData();
   const filename = `finanzen-backup-${todayISO()}.json`;
@@ -220,10 +237,11 @@ async function exportBackup() {
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: 'Finanzen-Backup' });
+      store.markBackupDone();
       render(root);
-      return;
+      return true;
     } catch (err) {
-      if (err.name === 'AbortError') { render(root); return; } // abgebrochen, ist okay
+      if (err.name === 'AbortError') return false; // abgebrochen: kein Backup gemacht
     }
   }
   // Sonst (z. B. am Computer): normaler Download
@@ -233,7 +251,44 @@ async function exportBackup() {
   a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  store.markBackupDone();
   render(root);
+  return true;
+}
+
+/**
+ * Fragt vor einem Import, ob ein aktuelles Backup existiert.
+ * Man kann direkt hier eins machen. onContinue öffnet danach die Dateiauswahl.
+ */
+function askBackupFirst(actionLabel, onContinue) {
+  const dialog = document.createElement('dialog');
+  const paint = (justSaved) => {
+    const last = store.getLastBackupAt();
+    dialog.innerHTML = `
+      <h1 tabindex="-1" autofocus>Backup gemacht?</h1>
+      <p>Bevor du etwas importierst, sichere am besten deine aktuellen Daten.
+         Falls beim Import etwas schiefgeht, kannst du so zum jetzigen Stand zurück.</p>
+      <p class="muted small">Letztes Backup: <strong>${esc(formatBackupDate(last))}</strong>
+        ${justSaved ? ' <span class="income">✓ gerade gesichert</span>' : ''}</p>
+      <div class="stack">
+        <button class="${justSaved ? '' : 'btn-primary'}" data-action="backup">${justSaved ? 'Noch ein Backup machen' : 'Jetzt Backup machen'}</button>
+        <button class="${justSaved ? 'btn-primary' : ''}" data-action="continue">${justSaved ? `Weiter: ${esc(actionLabel)}` : 'Ohne neues Backup weiter'}</button>
+        <button data-action="cancel">Abbrechen</button>
+      </div>`;
+    dialog.querySelector('[data-action="backup"]').addEventListener('click', async () => {
+      if (await exportBackup()) paint(true);
+    });
+    dialog.querySelector('[data-action="continue"]').addEventListener('click', () => {
+      close();
+      onContinue(); // direkt im Tipp, sonst öffnet iOS die Dateiauswahl nicht
+    });
+    dialog.querySelector('[data-action="cancel"]').addEventListener('click', close);
+  };
+  const close = () => { dialog.close(); dialog.remove(); };
+  dialog.addEventListener('cancel', () => setTimeout(() => dialog.remove()));
+  document.body.append(dialog);
+  paint(false);
+  dialog.showModal();
 }
 
 async function importBackup(file) {

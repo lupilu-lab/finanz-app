@@ -272,11 +272,16 @@ export function restoreTransaction(tx) {
 
 // ---------- Backup: Export & Import ----------
 
-/** Liefert alle Daten als JSON-Text und merkt sich das Backup-Datum. */
+/** Liefert alle Daten als JSON-Text. Das Backup-Datum steht schon mit drin. */
 export function exportData() {
+  const snapshot = { ...state, settings: { ...state.settings, lastBackupAt: new Date().toISOString() } };
+  return JSON.stringify(snapshot, null, 2);
+}
+
+/** Merkt sich, dass gerade ein Backup gesichert wurde (erst nach erfolgreichem Teilen/Download). */
+export function markBackupDone() {
   state.settings.lastBackupAt = new Date().toISOString();
   save();
-  return JSON.stringify(state, null, 2);
 }
 
 /**
