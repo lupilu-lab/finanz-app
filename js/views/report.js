@@ -8,7 +8,7 @@ import { openEditor } from '../editor.js';
 import { renderTrend } from './trend.js';
 
 let root;
-let mode = 'overview';           // 'overview' oder 'trend'
+let mode = 'trend';              // 'overview' oder 'trend' (Start: Verlauf)
 let period = 'month';            // 'month', '3m', '12m', 'year', 'custom'
 let monthKey = todayISO().slice(0, 7);
 let customFrom = `${todayISO().slice(0, 7)}-01`;
@@ -70,9 +70,12 @@ function renderOverview(el) {
   const [from, to] = currentRange();
 
   const summary = rangeSummary(store.getTransactions(), from, to, store.getCategory);
-  const { totalCents, count, categories } = summary;
-  const maxCents = categories[0]?.totalCents ?? 0;
-  const pending = store.getInbox().filter((i) => i.type === 'expense' && i.date >= from && i.date <= to).length;
+  const { count, categories } = summary;
+  // Noch nicht geprüfte Ausgaben (Prüfen-Tab) zählen mit, werden aber extra ausgewiesen
+  const pendingItems = store.getInbox().filter((i) => i.type === 'expense' && i.date >= from && i.date <= to);
+  const pendingCents = pendingItems.reduce((sum, i) => sum + i.amountCents, 0);
+  const totalCents = summary.totalCents + pendingCents;
+  const maxCents = Math.max(categories[0]?.totalCents ?? 0, pendingCents);
   const monthCount = monthRange(from.slice(0, 7), to.slice(0, 7)).length;
 
   // Budgets gelten pro Monat, darum nur in der Monatsansicht
@@ -106,29 +109,26 @@ function renderOverview(el) {
       <div class="value">${formatEuro(totalCents)}</div>
       <div class="muted small">
         ${count} ${count === 1 ? 'Buchung' : 'Buchungen'}
-        ${monthCount > 1 && count ? ` · Ø ${formatEuro(Math.round(totalCents / monthCount))} pro Monat (${monthCount} Monate)` : ''}
+        ${pendingItems.length ? ` · davon ${formatEuro(pendingCents)} noch nicht geprüft (${pendingItems.length})` : ''}
+        ${monthCount > 1 && totalCents ? ` · Ø ${formatEuro(Math.round(totalCents / monthCount))} pro Monat (${monthCount} Monate)` : ''}
       </div>
     </div>
 
-    ${pending ? `
-      <div class="banner">
-        ${pending} importierte ${pending === 1 ? 'Ausgabe wartet' : 'Ausgaben warten'} aus diesem Zeitraum noch auf Prüfung
-        und ${pending === 1 ? 'fehlt' : 'fehlen'} in dieser Auswertung.
-        <button class="btn-ghost" id="go-review">Jetzt prüfen →</button>
-      </div>` : ''}
-
     ${budgets.length ? budgetSection(budgets) : ''}
 
-    ${count === 0 ? '<p class="empty">Keine Ausgaben in diesem Zeitraum.</p>' : `
+    ${count === 0 && !pendingCents ? '<p class="empty">Keine Ausgaben in diesem Zeitraum.</p>' : `
       <h2>Nach Kategorie</h2>
       <div class="seg" role="img" aria-label="Aufteilung: ${esc(categories.map((c) => `${c.name} ${formatShare(c.totalCents, totalCents)}`).join(', '))}">
         ${categories.map((c) => `
           <span data-seg="${c.id}" style="flex-grow:${c.totalCents};background:${c.color}"
                 title="${esc(c.name)}: ${formatEuro(c.totalCents)}"></span>`).join('')}
+        ${pendingCents ? `<span class="pending" data-pending style="flex-grow:${pendingCents}"
+                title="Noch nicht geprüft: ${formatEuro(pendingCents)}"></span>` : ''}
       </div>
 
       <div class="card report">
         ${categories.map((c) => categoryRow(c, totalCents, maxCents)).join('')}
+        ${pendingCents ? pendingRow(pendingCents, pendingItems.length, totalCents, maxCents) : ''}
       </div>
       <p class="muted small" style="text-align:center">Tippe auf eine Kategorie für die Unterkategorien<br>und auf eine Unterkategorie für die einzelnen Buchungen.</p>
     `}
@@ -139,8 +139,8 @@ function renderOverview(el) {
   el.querySelector('#next')?.addEventListener('click', () => { monthKey = shiftMonth(monthKey, 1); render(root); });
   el.querySelector('#from')?.addEventListener('change', (e) => { if (e.target.value) { customFrom = e.target.value; render(root); } });
   el.querySelector('#to')?.addEventListener('change', (e) => { if (e.target.value) { customTo = e.target.value; render(root); } });
-  el.querySelector('#go-review')?.addEventListener('click', () =>
-    document.querySelector('.tabbar [data-view="review"]').click());
+  el.querySelectorAll('#go-review, [data-pending]').forEach((b) => b.addEventListener('click', () =>
+    document.querySelector('.tabbar [data-view="review"]').click()));
   el.querySelectorAll('[data-toggle]').forEach((btn) =>
     btn.addEventListener('click', () => toggle(btn.dataset.toggle)));
   el.querySelectorAll('[data-edit-tx]').forEach((btn) =>
@@ -157,6 +157,23 @@ function toggle(id) {
   if (expanded.has(id)) expanded.delete(id);
   else expanded.add(id);
   render(root);
+}
+
+/** Zeile "Noch nicht geprüft": führt direkt zum Prüfen-Tab. */
+function pendingRow(cents, n, totalCents, maxCents) {
+  return `
+    <div class="rep-group pending-group">
+      <button class="rep-row" id="go-review">
+        <span class="rep-line">
+          <span class="dot pending"></span>
+          <span class="name">Noch nicht geprüft <small>${n} ${n === 1 ? 'Ausgabe' : 'Ausgaben'} · zum Prüfen →</small></span>
+          <span class="amt">${formatEuro(cents)}</span>
+          <span class="pct">${formatShare(cents, totalCents)}</span>
+          <span class="chev" aria-hidden="true"></span>
+        </span>
+        <span class="bar"><span class="pending" style="width:${barWidth(cents, maxCents)}%"></span></span>
+      </button>
+    </div>`;
 }
 
 function categoryRow(c, totalCents, maxCents) {

@@ -14,13 +14,20 @@ let root;
 const euroShort = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
 const axisLabel = (cents) => `${euroShort.format(cents / 100)} €`;
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-const HATCH_CSS = 'repeating-linear-gradient(45deg, #a3aca7 0 3px, #6f7873 3px 6px)';
+// "Weitere": einfarbiges Grau. "Noch nicht geprüft": feine Schraffur, damit es nicht wie eine Kategorie aussieht.
+const OTHER_COLOR = '#a3aca7';
+const PENDING_CSS = 'repeating-linear-gradient(135deg, transparent 0 3px, var(--muted) 3px 4.5px)';
+const MAX_SERIES = 10;
+/** Füllung für Legende und Werte-Liste (CSS) */
+const cssFill = (s) => (s.isPending ? PENDING_CSS : s.isOther ? OTHER_COLOR : s.color);
+/** Füllung im Diagramm (SVG) */
+const svgFill = (s) => (s.isPending ? 'url(#pending)' : s.isOther ? OTHER_COLOR : s.color);
 
 export function renderTrend(el) {
   root = el;
   const current = todayISO().slice(0, 7);
   const months = monthRange(shiftMonth(current, -(monthsBack - 1)), current);
-  const { series } = monthlySeries(store.getTransactions(), months, store.getCategory);
+  const { series } = monthlySeries(store.getTransactions(), months, store.getCategory, MAX_SERIES, store.getInbox());
   if (!selected || !months.includes(selected)) selected = current;
 
   const visible = series.filter((s) => !hidden.has(s.id));
@@ -35,7 +42,7 @@ export function renderTrend(el) {
       <div class="legend" role="group" aria-label="Kategorien ein- und ausblenden">
         ${series.map((s) => `
           <button class="chip" data-series="${esc(s.id)}" aria-pressed="${!hidden.has(s.id)}">
-            <span class="swatch-rect" style="background:${s.isOther ? HATCH_CSS : s.color}"></span>${esc(s.name)}
+            <span class="swatch-rect${s.isPending ? ' pending' : ''}" style="background:${cssFill(s)}"></span>${esc(s.name)}
           </button>`).join('')}
       </div>
       <p class="muted small legend-hint">
@@ -92,9 +99,9 @@ function chartSVG(months, visible, W) {
   const labelEvery = Math.ceil(months.length / 6);
 
   const parts = [];
-  // Schraffur für "Weitere"
-  parts.push(`<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-    <rect width="6" height="6" fill="#a3aca7"/><rect width="3" height="6" fill="#6f7873"/></pattern></defs>`);
+  // Schraffur für "Noch nicht geprüft"
+  parts.push(`<defs><pattern id="pending" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(135)">
+    <rect class="pending-bg" width="5" height="5"/><rect class="pending-line" width="1.6" height="5"/></pattern></defs>`);
 
   // Gitterlinien + Achsenbeschriftung (zurückhaltend)
   for (const t of ticks) {
@@ -119,10 +126,11 @@ function chartSVG(months, visible, W) {
       const h = yBottom - yTop - (isTop ? 0 : 2);
       base += v;
       if (h < 0.5) return;
-      const fill = s.isOther ? 'url(#hatch)' : s.color;
+      const fill = svgFill(s);
+      const cls = s.isPending ? ' class="pending-seg"' : '';
       parts.push(isTop
-        ? `<path d="${roundedTop(x, yTop, barW, h, Math.min(4, h, barW / 2))}" fill="${fill}"/>`
-        : `<rect x="${x}" y="${yTop + 2}" width="${barW}" height="${h}" fill="${fill}"/>`);
+        ? `<path${cls} d="${roundedTop(x, yTop, barW, h, Math.min(4, h, barW / 2))}" fill="${fill}"/>`
+        : `<rect${cls} x="${x}" y="${yTop + 2}" width="${barW}" height="${h}" fill="${fill}"/>`);
     });
 
     // Monatsbeschriftung
@@ -161,13 +169,15 @@ function renderReadout(el, months, visible, hiddenCount) {
     </div>
     ${rows.length ? rows.map(({ s, v }) => `
       <div class="readout-row">
-        <span class="key" style="background:${s.isOther ? HATCH_CSS : s.color}"></span>
+        <span class="key${s.isPending ? ' pending' : ''}" style="background:${cssFill(s)}"></span>
         <strong>${formatEuro(v)}</strong>
-        <span class="muted">${esc(s.name)}${s.isOther ? ` <small>(${esc(s.members.join(', '))})</small>` : ''}</span>
+        <span class="muted">${esc(s.name)}${s.isOther ? ` <small>(${esc(s.members.join(', '))})</small>` : ''}${s.isPending ? ' <button class="btn-ghost go-review">prüfen →</button>' : ''}</span>
       </div>`).join('') : '<p class="muted small">Keine Ausgaben in diesem Monat.</p>'}
     ${hiddenCount ? `<p class="muted small">${hiddenCount} ${hiddenCount === 1 ? 'Kategorie' : 'Kategorien'} ausgeblendet, nicht in der Summe.</p>` : ''}
     <p class="muted small">Tippe auf eine Säule, um einen anderen Monat zu sehen.</p>
   `;
+  el.querySelector('.go-review')?.addEventListener('click', () =>
+    document.querySelector('.tabbar [data-view="review"]').click());
 }
 
 // ---------- Tabelle (alle Werte, auch ausgeblendete) ----------

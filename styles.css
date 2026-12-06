@@ -493,7 +493,13 @@ details.import-details div { padding: 4px 0; border-bottom: 1px solid var(--line
 .readout-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .readout-head strong { font-size: 1.2rem; }
 .readout-row { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; font-size: 0.92rem; }
-.readout-row .key { width: 14px; height: 3px; border-radius: 2px; flex: none; align-self: center; }
+.readout-row .key { width: 12px; height: 12px; border-radius: 3px; flex: none; align-self: center; }
+/* "Noch nicht geprüft": Schraffur mit Rand statt Farbe */
+.chart .pending-bg { fill: var(--card); }
+.chart .pending-line { fill: var(--muted); }
+.chart .pending-seg { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 2; }
+.swatch-rect.pending, .key.pending { box-shadow: inset 0 0 0 1px var(--muted); }
+.readout-row .go-review { padding: 0 4px; font-size: 0.85rem; }
 .readout-row strong { min-width: 6.2em; font-variant-numeric: tabular-nums; }
 .readout-row small { font-size: 0.75rem; }
 
@@ -537,3 +543,10 @@ dialog.entry-dialog { width: min(96vw, 520px); padding: 14px; }
 .entry-head h1 { margin: 0; font-size: 1.2rem; }
 .entry-head .close { font-size: 1.2rem; padding: 6px 10px; color: var(--muted); }
 .entry-error { color: var(--status-critical-text); font-size: 0.9rem; margin: -4px 0 10px; text-align: center; }
+
+/* "Noch nicht geprüft" in der Übersicht: Schraffur statt Kategoriefarbe */
+.seg span.pending, .dot.pending, .bar > span.pending {
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--muted) 3px 4.5px);
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+.pending-group .name small { display: block; color: var(--muted); font-size: 0.8rem; }

@@ -5,9 +5,29 @@
 import { toISODate } from './format.js';
 
 const STORAGE_KEY = 'finanzen';
-const CURRENT_VERSION = 2;
+const CURRENT_VERSION = 3;
 
+// Kräftige, gut unterscheidbare Farben (mit Neon-Tönen). Nebeneinanderliegende Farben
+// sind bewusst sehr verschieden, weil Kategorien der Reihe nach eingefärbt werden.
 export const COLORS = [
+  '#00d26a', // Neon-Grün
+  '#2f6bff', // Blau
+  '#ff7a00', // Neon-Orange
+  '#ff1f5a', // Neon-Rot
+  '#b026ff', // Neon-Lila
+  '#ffd400', // Neon-Gelb
+  '#00d9ff', // Neon-Cyan
+  '#ff4fd8', // Neon-Pink
+  '#a6e22e', // Limette
+  '#8b5a2b', // Braun
+  '#1f3a93', // Dunkelblau
+  '#0f8f7f', // Petrol
+  '#6b8e23', // Oliv
+  '#ff9aa2', // Rosa
+];
+
+// Die Farben bis Version 2: wer noch eine davon hat, bekommt beim Umstellen die neuen
+const OLD_COLORS = [
   '#2e9e6b', '#3b7dd8', '#e0803a', '#c9445b', '#8e5cc9',
   '#d4a62a', '#2ba3b5', '#7a8c3d', '#d0629e', '#7d7d7d',
 ];
@@ -101,6 +121,15 @@ function migrate(data) {
   // Version 1 → 2: Einnahme-Kategorien gab es noch nicht
   if (!result.categories.some((c) => c.kind === 'income')) {
     result.categories = [...result.categories, ...makeCategories(DEFAULT_INCOME_CATEGORIES, 'income')];
+  }
+  // Version 2 → 3: kräftigere Farben, jede Kategorie bekommt eine eigene
+  if ((data.version ?? 1) < 3) {
+    for (const kind of ['expense', 'income']) {
+      result.categories
+        .filter((c) => c.kind === kind)
+        .sort((a, b) => a.order - b.order)
+        .forEach((c, i) => { if (OLD_COLORS.includes(c.color)) c.color = COLORS[i % COLORS.length]; });
+    }
   }
   return result;
 }

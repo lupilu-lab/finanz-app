@@ -114,7 +114,7 @@ export function monthRange(fromKey, toKey) {
  * @returns { months, series: [{ id, name, color, values: [Cent pro Monat], total, isOther }] }
  *          Reihen nach Gesamtbetrag sortiert (größte zuerst, "Weitere" immer zuletzt).
  */
-export function monthlySeries(transactions, months, getCategory, maxSeries = 7) {
+export function monthlySeries(transactions, months, getCategory, maxSeries = 7, pendingItems = []) {
   const index = new Map(months.map((m, i) => [m, i]));
   const byCat = new Map();
   for (const t of transactions) {
@@ -139,7 +139,18 @@ export function monthlySeries(transactions, months, getCategory, maxSeries = 7) 
   }
 
   const sorted = [...byCat.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'de'));
-  if (sorted.length <= maxSeries + 1) return { months, series: sorted };
+  // Noch nicht geprüfte Ausgaben (aus dem Prüfen-Eingang): eigene Reihe, immer ganz oben
+  const pending = { id: 'pending', name: 'Noch nicht geprüft', color: null, values: months.map(() => 0), total: 0, isOther: false, isPending: true };
+  for (const item of pendingItems) {
+    if (item.type !== 'expense') continue;
+    const i = index.get(item.date.slice(0, 7));
+    if (i === undefined) continue;
+    pending.values[i] += item.amountCents;
+    pending.total += item.amountCents;
+  }
+  const withPending = (list) => (pending.total ? [...list, pending] : list);
+
+  if (sorted.length <= maxSeries + 1) return { months, series: withPending(sorted) };
 
   const keep = sorted.slice(0, maxSeries);
   const rest = sorted.slice(maxSeries);
@@ -152,7 +163,7 @@ export function monthlySeries(transactions, months, getCategory, maxSeries = 7) 
     isOther: true,
     members: rest.map((s) => s.name),
   };
-  return { months, series: [...keep, other] };
+  return { months, series: withPending([...keep, other]) };
 }
 
 /** Schöne Achsen-Schritte: 1, 2, 2,5 oder 5 mal Zehnerpotenz, sodass ca. `count` Linien entstehen. */

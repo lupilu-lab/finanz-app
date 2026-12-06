@@ -20,13 +20,13 @@
 <body>
   <main>
     <!-- Liste aller Buchungen (Startansicht, mit "Manuell hinzufügen") -->
-    <section id="view-list" class="view"></section>
+    <section id="view-list" class="view" hidden></section>
 
     <!-- Ansicht: Prüfen (importierte Positionen ohne eindeutige Kategorie) -->
     <section id="view-review" class="view" hidden></section>
 
     <!-- Ansicht 3: Monatsauswertung -->
-    <section id="view-report" class="view" hidden></section>
+    <section id="view-report" class="view"></section>
 
     <!-- Ansicht 4: Einstellungen -->
     <section id="view-settings" class="view" hidden></section>
@@ -34,9 +34,9 @@
 
   <!-- Untere Navigation -->
   <nav class="tabbar">
-    <button data-view="report">◔<span>Auswertung</span></button>
+    <button data-view="report" class="active">◔<span>Auswertung</span></button>
     <button data-view="review">✓<span>Prüfen</span><b class="badge" hidden></b></button>
-    <button data-view="list" class="active">☰<span>Liste</span></button>
+    <button data-view="list">☰<span>Liste</span></button>
     <button data-view="settings">⚙<span>Einstellungen</span></button>
   </nav>
 

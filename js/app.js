@@ -29,7 +29,7 @@ document.querySelectorAll('.tabbar button').forEach((btn) => {
   btn.addEventListener('click', () => showView(btn.dataset.view));
 });
 
-showView('list');
+showView('report'); // Startseite: Auswertung (Verlauf)
 
 // Service Worker anmelden: macht die App offline-fähig und installierbar
 if ('serviceWorker' in navigator) {
