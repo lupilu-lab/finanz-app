@@ -41,16 +41,24 @@ export function monthSummary(transactions, monthKey, getCategory) {
     const subKey = t.subcategoryId ?? 'none';
     if (!entry.subs.has(subKey)) {
       const sub = entry.category?.subcategories.find((s) => s.id === t.subcategoryId);
-      entry.subs.set(subKey, { id: subKey, name: sub?.name ?? 'ohne Unterkategorie', totalCents: 0, count: 0 });
+      entry.subs.set(subKey, { id: subKey, name: sub?.name ?? 'ohne Unterkategorie', totalCents: 0, count: 0, transactions: [] });
     }
     const subEntry = entry.subs.get(subKey);
     subEntry.totalCents += t.amountCents;
     subEntry.count += 1;
+    subEntry.transactions.push(t);
   }
 
   const byAmount = (a, b) => b.totalCents - a.totalCents || a.name.localeCompare(b.name, 'de');
   const categories = [...byCat.values()]
-    .map(({ category, subs, ...rest }) => ({ ...rest, subs: [...subs.values()].sort(byAmount) }))
+    .map(({ category, subs, ...rest }) => ({
+      ...rest,
+      subs: [...subs.values()].sort(byAmount).map((s) => ({
+        ...s,
+        // einzelne Buchungen: neueste zuerst
+        transactions: s.transactions.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '')),
+      })),
+    }))
     .sort(byAmount);
 
   return { totalCents, count, categories };

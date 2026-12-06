@@ -3,10 +3,12 @@
 import * as store from '../store.js';
 import { monthSummary, shiftMonth, formatShare, budgetStatus } from '../stats.js';
 import { formatEuro, formatMonth, todayISO, esc } from '../format.js';
+import { openEditor } from '../editor.js';
 
 let root;
 let monthKey = todayISO().slice(0, 7);
-const expanded = new Set(); // aufgeklappte Kategorien
+// Aufgeklappte Zeilen: Kategorie-ID bzw. "Kategorie-ID|Unterkategorie-ID"
+const expanded = new Set();
 
 export function render(el) {
   root = el;
@@ -56,7 +58,7 @@ export function render(el) {
       <div class="card report">
         ${categories.map((c) => categoryRow(c, totalCents, maxCents)).join('')}
       </div>
-      <p class="muted small" style="text-align:center">Tippe auf eine Kategorie für die Unterkategorien.</p>
+      <p class="muted small" style="text-align:center">Tippe auf eine Kategorie für die Unterkategorien<br>und auf eine Unterkategorie für die einzelnen Buchungen.</p>
     `}
   `;
 
@@ -66,6 +68,8 @@ export function render(el) {
   el.querySelector('#next').addEventListener('click', () => { monthKey = shiftMonth(monthKey, 1); render(root); });
   el.querySelectorAll('[data-toggle]').forEach((btn) =>
     btn.addEventListener('click', () => toggle(btn.dataset.toggle)));
+  el.querySelectorAll('[data-edit-tx]').forEach((btn) =>
+    btn.addEventListener('click', () => openEditor(btn.dataset.editTx, () => { if (!root.hidden) render(root); })));
   el.querySelectorAll('[data-seg]').forEach((seg) =>
     seg.addEventListener('click', () => {
       expanded.add(seg.dataset.seg);
@@ -97,17 +101,39 @@ function categoryRow(c, totalCents, maxCents) {
       </button>
       ${open ? `
         <div class="rep-subs">
-          ${c.subs.map((s) => `
-            <div class="rep-sub">
-              <span class="rep-line">
-                <span class="name">${esc(s.name)}</span>
-                <span class="amt">${formatEuro(s.totalCents)}</span>
-                <span class="pct">${formatShare(s.totalCents, c.totalCents)}</span>
-              </span>
-              <span class="bar"><span style="width:${barWidth(s.totalCents, subMax)}%"></span></span>
-            </div>`).join('')}
+          ${c.subs.map((s) => {
+            const key = `${c.id}|${s.id}`;
+            const subOpen = expanded.has(key);
+            return `
+            <div class="rep-sub ${subOpen ? 'open' : ''}">
+              <button class="rep-sub-row" data-toggle="${esc(key)}" aria-expanded="${subOpen}">
+                <span class="rep-line">
+                  <span class="name">${esc(s.name)}</span>
+                  <span class="amt">${formatEuro(s.totalCents)}</span>
+                  <span class="pct">${formatShare(s.totalCents, c.totalCents)}</span>
+                  <span class="chev" aria-hidden="true">›</span>
+                </span>
+                <span class="bar"><span style="width:${barWidth(s.totalCents, subMax)}%"></span></span>
+              </button>
+              ${subOpen ? `
+                <div class="rep-txs">
+                  ${s.transactions.map((t) => `
+                    <div class="rep-tx">
+                      <span class="date">${esc(shortDate(t.date))}</span>
+                      <span class="note">${esc(t.note || '–')}</span>
+                      <span class="amt">${formatEuro(t.amountCents)}</span>
+                      <button class="edit" data-edit-tx="${t.id}" aria-label="Buchung bearbeiten">✎</button>
+                    </div>`).join('')}
+                </div>` : ''}
+            </div>`;
+          }).join('')}
         </div>` : ''}
     </div>`;
+}
+
+/** "2026-12-03" → "03.12." */
+function shortDate(iso) {
+  return `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 }
 
 /** Balkenlänge relativ zum größten Wert. Mindestens 1 %, damit kleine Beträge sichtbar bleiben. */

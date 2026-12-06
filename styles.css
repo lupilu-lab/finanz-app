@@ -329,12 +329,11 @@ dialog h1 { margin-top: 0; }
 .bar > span { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
 
 .rep-subs { padding: 0 0 10px 18px; }
-.rep-sub { padding: 6px 0; }
+.rep-sub { padding: 0; }
 .rep-sub .name { font-weight: 400; }
 .rep-sub .amt { font-weight: 400; }
 .rep-sub .bar { height: 6px; margin: 5px 0 0 0; }
 .rep-sub .bar > span { background: var(--bar-sub); border-radius: 0 3px 3px 0; }
-.rep-sub .rep-line { padding-right: calc(0.8em + 8px); }
 
 /* ---------- Budget-Meter ---------- */
 :root {
@@ -409,3 +408,28 @@ dialog h1 { margin-top: 0; }
 details.import-details { margin-top: 8px; font-size: 0.85rem; }
 details.import-details summary { color: var(--accent); cursor: pointer; padding: 6px 0; }
 details.import-details div { padding: 4px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+
+/* Unterkategorien aufklappbar, einzelne Buchungen mit Bearbeiten-Knopf */
+.rep-sub-row {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border-radius: 0;
+  padding: 7px 0;
+  text-align: left;
+}
+.rep-sub.open .chev { transform: rotate(90deg); }
+.rep-txs { margin: 2px 0 8px; border-left: 2px solid var(--line); padding-left: 10px; }
+.rep-tx { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; min-height: 40px; }
+.rep-tx .date { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+.rep-tx .note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep-tx .amt { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rep-tx .edit {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 1.1rem;
+}
