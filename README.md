@@ -13,7 +13,9 @@ Alle Daten bleiben lokal auf dem Handy (im Browser-Speicher). Es gibt keinen Ser
 | `js/store.js` | **Alle Daten**: Laden, Speichern, Export/Import |
 | `js/format.js` | Beträge (€) und Datumsangaben formatieren |
 | `js/ui.js` | Kurze Meldungen unten („Gespeichert · Rückgängig“) |
-| `js/views/*.js` | Die drei Ansichten: Eintragen, Liste, Einstellungen |
+| `js/stats.js` | Berechnungen für Auswertung und Budgets |
+| `js/importer.js` | CSV-Kontoauszug lesen und Kategorien zuordnen (eingebaute Stichwort-Regeln) |
+| `js/views/*.js` | Die Ansichten: Eintragen, Liste, Prüfen, Auswertung, Einstellungen |
 | `manifest.json`, `icons/` | Name und Icon für den Home-Bildschirm |
 | `sw.js` | Service Worker: macht die App offline-fähig |
 
@@ -41,3 +43,10 @@ Die neue Version ist ab dem **zweiten** Öffnen der App aktiv: Beim ersten Öffn
 Wichtig:
 - Safari und die installierte App haben **getrennte Speicher**.
 - Regelmäßig unter ⚙ Einstellungen → **Backup exportieren** → „In Dateien sichern“.
+
+## Kontoauszug importieren
+
+Unter ⚙ Einstellungen → „Kontoauszug importieren (CSV)“. Die Datei wird nur auf dem Gerät gelesen.
+Eindeutige Umsätze werden automatisch gebucht, der Rest landet im Tab „Prüfen“.
+Schon importierte Umsätze erkennt die App wieder und überspringt sie.
+Die eingebauten Händler-Stichwörter stehen oben in `js/importer.js`.

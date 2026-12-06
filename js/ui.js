@@ -1,5 +1,7 @@
 // Kleine Bausteine für die Oberfläche, die mehrere Ansichten brauchen.
 
+import { countInbox } from './store.js';
+
 const toastEl = document.getElementById('toast');
 let toastTimer = null;
 
@@ -29,4 +31,13 @@ export function showToast(message, { actionLabel, onAction, duration = 4000 } = 
 export function hideToast() {
   clearTimeout(toastTimer);
   toastEl.hidden = true;
+}
+
+/** Zeigt am Tab "Prüfen" die Anzahl offener Positionen an. */
+export function updateBadge() {
+  const badge = document.querySelector('.tabbar [data-view="review"] .badge');
+  if (!badge) return;
+  const n = countInbox();
+  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.hidden = n === 0;
 }

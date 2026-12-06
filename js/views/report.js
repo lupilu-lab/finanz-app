@@ -16,6 +16,7 @@ export function render(el) {
   const summary = monthSummary(store.getTransactions(), monthKey, store.getCategory);
   const { totalCents, count, categories } = summary;
   const maxCents = categories[0]?.totalCents ?? 0;
+  const pending = store.getInbox().filter((i) => i.type === 'expense' && i.date.startsWith(monthKey)).length;
 
   // Budgets: alle aktiven Kategorien mit Budget, in der eingestellten Reihenfolge
   const budgets = store.getCategories()
@@ -35,6 +36,13 @@ export function render(el) {
       <div class="muted small">${count} ${count === 1 ? 'Buchung' : 'Buchungen'}</div>
     </div>
 
+    ${pending ? `
+      <div class="banner">
+        ${pending} importierte ${pending === 1 ? 'Ausgabe wartet' : 'Ausgaben warten'} aus diesem Monat noch auf Prüfung
+        und ${pending === 1 ? 'fehlt' : 'fehlen'} in dieser Auswertung.
+        <button class="btn-ghost" id="go-review">Jetzt prüfen →</button>
+      </div>` : ''}
+
     ${budgets.length ? budgetSection(budgets) : ''}
 
     ${count === 0 ? '<p class="empty">Keine Ausgaben in diesem Monat.</p>' : `
@@ -53,6 +61,8 @@ export function render(el) {
   `;
 
   el.querySelector('#prev').addEventListener('click', () => { monthKey = shiftMonth(monthKey, -1); render(root); });
+  el.querySelector('#go-review')?.addEventListener('click', () =>
+    document.querySelector('.tabbar [data-view="review"]').click());
   el.querySelector('#next').addEventListener('click', () => { monthKey = shiftMonth(monthKey, 1); render(root); });
   el.querySelectorAll('[data-toggle]').forEach((btn) =>
     btn.addEventListener('click', () => toggle(btn.dataset.toggle)));

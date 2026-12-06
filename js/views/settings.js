@@ -1,31 +1,56 @@
-// Ansicht "Einstellungen": Kategorien verwalten, Backup exportieren und importieren.
+// Ansicht "Einstellungen": Kontoauszug importieren, Kategorien und Regeln verwalten, Backup.
 
 import * as store from '../store.js';
-import { esc, todayISO, parseAmount, centsToInput, formatEuro } from '../format.js';
-import { showToast } from '../ui.js';
+import { esc, todayISO, parseAmount, centsToInput, formatEuro, formatDayHeading } from '../format.js';
+import { showToast, updateBadge } from '../ui.js';
+import { decodeFile, readStatement, planImport } from '../importer.js';
 
 let root;
 
 export function render(el) {
   root = el;
-  const all = store.getCategories({ includeArchived: true });
-  const active = all.filter((c) => !c.archived);
+  const all = [
+    ...store.getCategories({ kind: 'expense', includeArchived: true }),
+    ...store.getCategories({ kind: 'income', includeArchived: true }),
+  ];
+  const expense = all.filter((c) => !c.archived && c.kind === 'expense');
+  const income = all.filter((c) => !c.archived && c.kind === 'income');
   const archived = all.filter((c) => c.archived);
+  const rules = store.getRules();
   const lastBackup = store.getLastBackupAt();
+  const rows = (list) => list.map((c, i) => categoryRow(c, i === 0, i === list.length - 1)).join('');
 
   el.innerHTML = `
     <h1>Einstellungen</h1>
 
-    <h2>Kategorien</h2>
-    <div class="card">
-      ${active.map((c, i) => categoryRow(c, i === 0, i === active.length - 1)).join('')}
+    <h2>Kontoauszug</h2>
+    <p class="muted small" style="margin-top:0">
+      CSV-Datei aus dem Online-Banking (z. B. DKB → Umsätze → Export als CSV).
+      Die Datei wird nur auf diesem Gerät gelesen. Schon importierte Umsätze werden übersprungen.
+    </p>
+    <div class="stack">
+      <button class="btn-primary" id="csv-import">Kontoauszug importieren (CSV) …</button>
+      <input type="file" id="csv-file" accept=".csv,text/csv,text/plain" hidden>
     </div>
-    <p><button class="btn-primary" id="add-cat" style="width:100%">＋ Neue Kategorie</button></p>
+
+    <h2>Ausgabe-Kategorien</h2>
+    <div class="card">${rows(expense)}</div>
+    <p><button class="btn-primary" data-add="expense" style="width:100%">＋ Neue Ausgabe-Kategorie</button></p>
+
+    <h2>Einnahme-Kategorien</h2>
+    <div class="card">${rows(income)}</div>
+    <p><button data-add="income" style="width:100%">＋ Neue Einnahme-Kategorie</button></p>
 
     ${archived.length ? `
       <h2>Archiviert</h2>
       <p class="muted" style="font-size:.85rem;margin-top:0">Erscheinen nicht mehr bei der Eingabe, alte Buchungen behalten sie.</p>
       <div class="card">${archived.map((c) => categoryRow(c, true, true)).join('')}</div>
+    ` : ''}
+
+    ${rules.length ? `
+      <h2>Gelernte Zuordnungen</h2>
+      <p class="muted small" style="margin-top:0">Beim Import: Empfänger enthält … → Kategorie.</p>
+      <div class="card">${rules.map(ruleRow).join('')}</div>
     ` : ''}
 
     <h2>Backup</h2>
@@ -46,7 +71,16 @@ export function render(el) {
   el.querySelector('#import').addEventListener('click', () => el.querySelector('#import-file').click());
   el.querySelector('#import-file').addEventListener('change', (e) => importBackup(e.target.files[0]));
 
-  el.querySelector('#add-cat').addEventListener('click', () => openCategoryEditor(null));
+  el.querySelector('#csv-import').addEventListener('click', () => el.querySelector('#csv-file').click());
+  el.querySelector('#csv-file').addEventListener('change', (e) => importStatement(e.target.files[0]));
+  el.querySelectorAll('[data-add]').forEach((b) =>
+    b.addEventListener('click', () => openCategoryEditor(null, b.dataset.add)));
+  el.querySelectorAll('[data-rule]').forEach((b) =>
+    b.addEventListener('click', () => {
+      store.deleteRule(b.dataset.rule);
+      render(root);
+      showToast('Zuordnung gelöscht');
+    }));
   el.querySelectorAll('[data-edit]').forEach((b) =>
     b.addEventListener('click', () => openCategoryEditor(b.dataset.edit)));
   el.querySelectorAll('[data-move]').forEach((b) =>
@@ -76,6 +110,83 @@ function categoryRow(c, isFirst, isLast) {
            <button data-move="1" data-id="${c.id}" ${isLast ? 'disabled style="visibility:hidden"' : ''} aria-label="Nach unten">↓</button>
            <button data-edit="${c.id}" aria-label="Bearbeiten">✎</button>`}
     </div>`;
+}
+
+function ruleRow(r) {
+  const cat = store.getCategory(r.categoryId);
+  const sub = store.getSubcategory(r.categoryId, r.subcategoryId);
+  return `
+    <div class="cat-row">
+      <span class="swatch" style="background:${cat?.color ?? '#999'}"></span>
+      <span class="name">„${esc(r.match)}“<small>→ ${esc(cat?.name ?? 'gelöschte Kategorie')}${sub ? ' › ' + esc(sub.name) : ''}${r.type === 'income' ? ' (Einnahme)' : ''}</small></span>
+      <button data-rule="${r.id}" aria-label="Zuordnung löschen">✕</button>
+    </div>`;
+}
+
+// ---------- Kontoauszug (CSV) importieren ----------
+
+async function importStatement(file) {
+  if (!file) return;
+  root.querySelector('#csv-file').value = '';
+  let statement;
+  try {
+    statement = readStatement(decodeFile(await file.arrayBuffer()));
+  } catch (err) {
+    alert(err.message);
+    return;
+  }
+  const { entries, skipped } = statement;
+  const plan = planImport(entries, {
+    rules: store.getRules(),
+    categories: [
+      ...store.getCategories({ kind: 'expense', includeArchived: true }),
+      ...store.getCategories({ kind: 'income', includeArchived: true }),
+    ],
+    isKnown: store.isImportKeyKnown,
+  });
+  const newCount = plan.bookings.length + plan.review.length;
+  const skippedLines = [
+    plan.duplicates && `${plan.duplicates} schon früher importiert`,
+    skipped.pending && `${skipped.pending} vorgemerkt (noch nicht gebucht)`,
+    skipped.zero && `${skipped.zero} mit 0 €`,
+    skipped.invalid && `${skipped.invalid} nicht lesbar`,
+  ].filter(Boolean);
+
+  const dialog = document.createElement('dialog');
+  dialog.innerHTML = `
+    <h1 tabindex="-1" autofocus>Kontoauszug</h1>
+    <p class="muted small" style="margin-top:0">${esc(file.name)} · ${entries.length} Umsätze gelesen</p>
+    <ul class="import-summary">
+      <li><span class="n">${plan.bookings.length}</span><span>✓ automatisch zugeordnet</span></li>
+      <li><span class="n">${plan.review.length}</span><span>? zum Prüfen (Tab „Prüfen“)</span></li>
+      ${skippedLines.length ? `<li><span class="n">${plan.duplicates + skipped.pending + skipped.zero + skipped.invalid}</span><span class="muted">übersprungen: ${esc(skippedLines.join(', '))}</span></li>` : ''}
+    </ul>
+    ${plan.bookings.length ? `
+      <details class="import-details">
+        <summary>Zuordnungen ansehen</summary>
+        ${plan.bookings.map((b) => {
+          const cat = store.getCategory(b.categoryId);
+          const sub = store.getSubcategory(b.categoryId, b.subcategoryId);
+          return `<div><span>${esc(formatDayHeading(b.date))} · ${esc(b.note)}<br><span class="muted">→ ${esc(cat.name)}${sub ? ' › ' + esc(sub.name) : ''}</span></span><span>${b.type === 'income' ? '+' : '−'}${formatEuro(b.amountCents)}</span></div>`;
+        }).join('')}
+      </details>` : ''}
+    <div class="dialog-actions">
+      <button type="button" data-action="cancel">Abbrechen</button>
+      <button type="button" class="btn-primary" data-action="ok" ${newCount ? '' : 'disabled'}>${newCount ? 'Importieren' : 'Nichts Neues'}</button>
+    </div>`;
+  document.body.append(dialog);
+  const close = () => { dialog.close(); dialog.remove(); };
+  dialog.querySelector('[data-action="cancel"]').addEventListener('click', close);
+  dialog.addEventListener('cancel', () => setTimeout(() => dialog.remove()));
+  dialog.querySelector('[data-action="ok"]').addEventListener('click', () => {
+    store.applyImport(plan.bookings, plan.review);
+    close();
+    updateBadge();
+    showToast(`${plan.bookings.length} gebucht${plan.review.length ? `, ${plan.review.length} zum Prüfen` : ''}`);
+    if (plan.review.length) document.querySelector('.tabbar [data-view="review"]').click();
+    else render(root);
+  });
+  dialog.showModal();
 }
 
 // ---------- Backup ----------
@@ -126,8 +237,9 @@ async function importBackup(file) {
 
 // ---------- Kategorie-Dialog ----------
 
-function openCategoryEditor(id) {
+function openCategoryEditor(id, newKind = 'expense') {
   const existing = id ? store.getCategory(id) : null;
+  const kind = existing?.kind ?? newKind;
   // Arbeitskopie, damit "Abbrechen" nichts verändert
   let color = existing?.color ?? store.COLORS[store.getCategories({ includeArchived: true }).length % store.COLORS.length];
   const subs = existing ? existing.subcategories.map((s) => ({ ...s })) : [];
@@ -135,11 +247,11 @@ function openCategoryEditor(id) {
   const dialog = document.createElement('dialog');
   dialog.innerHTML = `
     <form method="dialog">
-      <h1 tabindex="-1" autofocus>${existing ? 'Kategorie bearbeiten' : 'Neue Kategorie'}</h1>
+      <h1 tabindex="-1" autofocus>${existing ? 'Kategorie bearbeiten' : kind === 'income' ? 'Neue Einnahme-Kategorie' : 'Neue Ausgabe-Kategorie'}</h1>
       <label class="field"><span>Name</span>
         <input name="name" type="text" value="${esc(existing?.name ?? '')}" required maxlength="40">
       </label>
-      <label class="field"><span>Monatsbudget in € (optional)</span>
+      <label class="field" ${kind === 'income' ? 'hidden' : ''}><span>Monatsbudget in € (optional)</span>
         <input name="budget" type="text" inputmode="decimal" placeholder="kein Budget"
                value="${existing && store.getBudget(existing.id) ? centsToInput(store.getBudget(existing.id)) : ''}">
       </label>
@@ -251,7 +363,7 @@ function openCategoryEditor(id) {
       store.updateCategory(existing.id, { name, color, subcategories: cleanSubs });
       store.setBudget(existing.id, budgetCents);
     } else {
-      const cat = store.addCategory({ name, color, subcategories: cleanSubs.map((s) => s.name) });
+      const cat = store.addCategory({ name, color, kind, subcategories: cleanSubs.map((s) => s.name) });
       store.setBudget(cat.id, budgetCents);
     }
     close();

@@ -73,7 +73,11 @@ let state = load();
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return migrate(JSON.parse(raw));
+    if (raw) {
+      const data = migrate(JSON.parse(raw));
+      persist(data); // umgewandelte Daten sofort dauerhaft speichern
+      return data;
+    }
   } catch (err) {
     console.error('Daten konnten nicht geladen werden', err);
     alert('Achtung: Die gespeicherten Daten konnten nicht gelesen werden. Bitte ein Backup importieren.');

@@ -374,3 +374,38 @@ dialog h1 { margin-top: 0; }
 @media (prefers-color-scheme: dark) {
   #toast button { color: #12623f; }
 }
+
+/* ============================================================
+   Prüfen & Import
+   ============================================================ */
+.tabbar button { position: relative; }
+.tabbar .badge {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--status-critical);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.tabbar .badge[hidden] { display: none; }
+
+.amt.income { color: var(--accent); }
+
+.rule-check { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; margin: 10px 0 6px; }
+.rule-check input { width: auto; margin-top: 3px; }
+#rule-match:disabled { opacity: 0.5; }
+
+.import-summary { list-style: none; padding: 0; margin: 10px 0; }
+.import-summary li { padding: 6px 0; border-bottom: 1px solid var(--line); display: flex; gap: 10px; }
+.import-summary li:last-child { border-bottom: none; }
+.import-summary .n { font-weight: 700; min-width: 2.5em; text-align: right; font-variant-numeric: tabular-nums; }
+details.import-details { margin-top: 8px; font-size: 0.85rem; }
+details.import-details summary { color: var(--accent); cursor: pointer; padding: 6px 0; }
+details.import-details div { padding: 4px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }

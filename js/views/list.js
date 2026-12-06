@@ -13,6 +13,9 @@ export function render(el) {
   const monthTotal = transactions
     .filter((t) => t.type === 'expense' && t.date.startsWith(monthKey))
     .reduce((sum, t) => sum + t.amountCents, 0);
+  const monthIncome = transactions
+    .filter((t) => t.type === 'income' && t.date.startsWith(monthKey))
+    .reduce((sum, t) => sum + t.amountCents, 0);
 
   if (!transactions.length) {
     el.innerHTML = `
@@ -38,6 +41,7 @@ export function render(el) {
     <div class="month-total">
       <div class="muted">Ausgaben ${esc(formatMonth(monthKey))}</div>
       <div class="value">${formatEuro(monthTotal)}</div>
+      ${monthIncome ? `<div class="muted small">Einnahmen: <span class="income">+${formatEuro(monthIncome)}</span></div>` : ''}
     </div>
     ${[...days].map(([date, list]) => `
       <div class="day-head">
@@ -65,7 +69,7 @@ function rowHTML(t) {
         <div class="cat">${esc(cat?.name ?? 'Ohne Kategorie')}</div>
         ${details ? `<div class="sub">${esc(details)}</div>` : ''}
       </span>
-      <span class="amt">${formatEuro(t.amountCents)}</span>
+      <span class="amt ${t.type === 'income' ? 'income' : ''}">${t.type === 'income' ? '+' : ''}${formatEuro(t.amountCents)}</span>
     </button>`;
 }
 
@@ -107,7 +111,7 @@ function openEditor(id) {
   const subSelect = form.elements.subcategory;
 
   // Aktive Kategorien + die aktuell verwendete (auch wenn sie archiviert ist)
-  const cats = store.getCategories({ includeArchived: true })
+  const cats = store.getCategories({ kind: tx.type === 'income' ? 'income' : 'expense', includeArchived: true })
     .filter((c) => !c.archived || c.id === tx.categoryId);
   catSelect.innerHTML = cats.map((c) =>
     `<option value="${c.id}" ${c.id === tx.categoryId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');

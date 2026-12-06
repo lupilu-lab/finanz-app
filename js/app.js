@@ -3,11 +3,14 @@
 import * as entryView from './views/entry.js';
 import * as listView from './views/list.js';
 import * as reportView from './views/report.js';
+import * as reviewView from './views/review.js';
+import { updateBadge } from './ui.js';
 import * as settingsView from './views/settings.js';
 
 const views = {
   entry: { el: document.getElementById('view-entry'), module: entryView },
   list: { el: document.getElementById('view-list'), module: listView },
+  review: { el: document.getElementById('view-review'), module: reviewView },
   report: { el: document.getElementById('view-report'), module: reportView },
   settings: { el: document.getElementById('view-settings'), module: settingsView },
 };
@@ -21,6 +24,7 @@ export function showView(name) {
   });
   window.scrollTo(0, 0);
   views[name].module.render(views[name].el);
+  updateBadge();
 }
 
 document.querySelectorAll('.tabbar button').forEach((btn) => {
