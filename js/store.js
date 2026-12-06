@@ -5,7 +5,7 @@
 import { toISODate } from './format.js';
 
 const STORAGE_KEY = 'finanzen';
-const CURRENT_VERSION = 1;
+const CURRENT_VERSION = 2;
 
 export const COLORS = [
   '#2e9e6b', '#3b7dd8', '#e0803a', '#c9445b', '#8e5cc9',
@@ -25,6 +25,24 @@ const DEFAULT_CATEGORIES = [
   ['Sonstiges', []],
 ];
 
+const DEFAULT_INCOME_CATEGORIES = [
+  ['Gehalt', []],
+  ['Erstattungen', []],
+  ['Geschenke & Sonstiges', []],
+];
+
+function makeCategories(list, kind) {
+  return list.map(([name, subs], i) => ({
+    id: uid(),
+    name,
+    kind,
+    color: COLORS[i % COLORS.length],
+    order: i,
+    archived: false,
+    subcategories: subs.map((s) => ({ id: uid(), name: s, archived: false })),
+  }));
+}
+
 /** Erzeugt eine eindeutige ID. */
 export function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -33,16 +51,14 @@ export function uid() {
 function createDefaultState() {
   return {
     version: CURRENT_VERSION,
-    categories: DEFAULT_CATEGORIES.map(([name, subs], i) => ({
-      id: uid(),
-      name,
-      kind: 'expense',
-      color: COLORS[i % COLORS.length],
-      order: i,
-      archived: false,
-      subcategories: subs.map((s) => ({ id: uid(), name: s, archived: false })),
-    })),
+    categories: [
+      ...makeCategories(DEFAULT_CATEGORIES, 'expense'),
+      ...makeCategories(DEFAULT_INCOME_CATEGORIES, 'income'),
+    ],
     transactions: [],
+    rules: [],              // gelernte Zuordnungen für den CSV-Import
+    inbox: [],              // importierte Positionen, die noch kategorisiert werden müssen
+    ignoredImportKeys: [],  // beim Prüfen ignorierte Positionen (kommen beim nächsten Import nicht wieder)
     budgets: {},
     recurring: [],
     savings: { startCents: 0, startDate: null },
@@ -67,17 +83,22 @@ function load() {
   return fresh;
 }
 
-/** Bringt ältere Datenstände auf die aktuelle Version (wird ab Stufe 2+ wichtig). */
+/** Bringt ältere Datenstände (und ältere Backups) auf die aktuelle Version. */
 function migrate(data) {
-  // Fehlende Felder mit Standardwerten auffüllen, damit ältere Backups funktionieren.
+  // Fehlende Felder mit Standardwerten auffüllen
   const base = createDefaultState();
-  return {
+  const result = {
     ...base,
     ...data,
     savings: { ...base.savings, ...data.savings },
     settings: { ...base.settings, ...data.settings },
     version: CURRENT_VERSION,
   };
+  // Version 1 → 2: Einnahme-Kategorien gab es noch nicht
+  if (!result.categories.some((c) => c.kind === 'income')) {
+    result.categories = [...result.categories, ...makeCategories(DEFAULT_INCOME_CATEGORIES, 'income')];
+  }
+  return result;
 }
 
 function persist(data) {
@@ -207,7 +228,7 @@ export function getTransaction(id) {
   return state.transactions.find((t) => t.id === id) ?? null;
 }
 
-export function addTransaction({ type = 'expense', amountCents, date, categoryId = null, subcategoryId = null, note = '', direction = null }) {
+export function addTransaction({ type = 'expense', amountCents, date, categoryId = null, subcategoryId = null, note = '', direction = null, importKey = null }) {
   const tx = {
     id: uid(),
     type,
@@ -218,6 +239,7 @@ export function addTransaction({ type = 'expense', amountCents, date, categoryId
     direction,
     note: note.trim(),
     recurringId: null,
+    importKey,
     createdAt: new Date().toISOString(),
   };
   state.transactions.push(tx);
@@ -318,4 +340,89 @@ export function getSpent(categoryId, monthKey) {
   return state.transactions
     .filter((t) => t.type === 'expense' && t.categoryId === categoryId && t.date.startsWith(monthKey))
     .reduce((sum, t) => sum + t.amountCents, 0);
+}
+
+// ---------- CSV-Import: Regeln & Prüfen-Eingang ----------
+
+/** Gelernte Regeln: Empfänger enthält "match" → Kategorie. */
+export function getRules() {
+  return state.rules;
+}
+
+/** Legt eine Regel an. Eine bestehende Regel mit gleichem Suchtext und Typ wird ersetzt. */
+export function addRule({ match, type, categoryId, subcategoryId = null }) {
+  const m = match.trim().toLowerCase();
+  if (!m) return;
+  state.rules = state.rules.filter((r) => !(r.match === m && r.type === type));
+  state.rules.push({ id: uid(), match: m, type, categoryId, subcategoryId });
+  save();
+}
+
+export function deleteRule(id) {
+  state.rules = state.rules.filter((r) => r.id !== id);
+  save();
+}
+
+/** Positionen, die noch kategorisiert werden müssen (neueste zuerst). */
+export function getInbox() {
+  return [...state.inbox].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export function countInbox() {
+  return state.inbox.length;
+}
+
+/** Wurde diese CSV-Zeile schon einmal importiert, liegt sie im Eingang oder wurde ignoriert? */
+export function isImportKeyKnown(key) {
+  return state.transactions.some((t) => t.importKey === key)
+    || state.inbox.some((i) => i.importKey === key)
+    || state.ignoredImportKeys.includes(key);
+}
+
+/**
+ * Übernimmt einen Import auf einmal.
+ * bookings: fertige Buchungen (mit Kategorie), inboxItems: Positionen zum Prüfen.
+ */
+export function applyImport(bookings, inboxItems) {
+  const now = new Date().toISOString();
+  for (const b of bookings) {
+    state.transactions.push({
+      id: uid(), direction: null, recurringId: null, note: '', subcategoryId: null,
+      ...b, createdAt: now,
+    });
+  }
+  for (const item of inboxItems) state.inbox.push({ id: uid(), ...item });
+  save();
+}
+
+/** Bucht eine Position aus dem Eingang mit der gewählten Kategorie. */
+export function bookInboxItem(itemId, categoryId, subcategoryId = null) {
+  const item = state.inbox.find((i) => i.id === itemId);
+  if (!item) return null;
+  state.inbox = state.inbox.filter((i) => i.id !== itemId);
+  return addTransaction({
+    type: item.type,
+    amountCents: item.amountCents,
+    date: item.date,
+    categoryId,
+    subcategoryId,
+    note: item.payee,
+    importKey: item.importKey,
+  });
+}
+
+/** Entfernt eine Position aus dem Eingang. Sie kommt bei künftigen Importen nicht wieder. */
+export function ignoreInboxItem(itemId) {
+  const item = state.inbox.find((i) => i.id === itemId);
+  if (!item) return;
+  state.inbox = state.inbox.filter((i) => i.id !== itemId);
+  state.ignoredImportKeys.push(item.importKey);
+  save();
+}
+
+/** Legt eine Position wieder in den Eingang (für "Rückgängig"). */
+export function restoreInboxItem(item) {
+  if (!state.inbox.some((i) => i.id === item.id)) state.inbox.push(item);
+  state.ignoredImportKeys = state.ignoredImportKeys.filter((k) => k !== item.importKey);
+  save();
 }
